@@ -42,6 +42,33 @@ module InternetData
     AGENTS_MAX_ADDRESSES = 10_000
     private_constant :AGENTS_TTL, :AGENTS_MAX_ADDRESSES
 
+    # The shortest gap, in seconds, between two errors logged for capped lookups
+    # by one middleware.
+    CAPPED_LOG_INTERVAL = 60
+
+    # Lets one event through per interval, on the monotonic clock, from any thread.
+    # @api private
+    class Throttle
+      def initialize(interval, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
+        @interval = interval
+        @clock = clock
+        @last = nil
+        @lock = Mutex.new
+      end
+
+      # Whether this event is the first in the interval that began at the last
+      # one that passed.
+      def pass?
+        now = @clock.call
+        @lock.synchronize do
+          return false if @last && now - @last < @interval
+
+          @last = now
+          true
+        end
+      end
+    end
+
     # Whether a `User-Agent` names a crawler, the only kind of agent whose verdict
     # can be `verified` or `spoofed`. It errs toward a match, which costs a lookup.
     # Case is folded for A to Z alone, as the corpus's terms are written.
@@ -71,6 +98,14 @@ module InternetData
       #   `bot.verified` is true. A keyless client, or a free key past its full
       #   answers for the day, never gets a verdict, so nothing is let through
       #   there, and that is warned of once under `on_missing_field`.
+      # @option options [Boolean] :fail_closed (false) refuse a request whose
+      #   lookup failed, a capped answer included, rather than let it through.
+      # @option options [#call] :on_error receives the message of an error the
+      #   middleware logs: a lookup that raised `quota_exceeded` with its answer,
+      #   because the organization's lookups with every field are used up, at most
+      #   once a minute per middleware however many requests fail that way. The
+      #   request fails open with nothing attached, or is refused under
+      #   `fail_closed`. Written to stderr when none is given.
       def initialize(default_ip_selector, user_agent_of = DEFAULT_USER_AGENT, **options)
         Condition.validate!(options[:block_condition])
         @condition = options[:block_condition]
@@ -82,6 +117,8 @@ module InternetData
         @on_missing_field = options.fetch(:on_missing_field, :warn)
         @skip = options[:skip]
         @on_warn = options[:on_warn]
+        @on_error = options[:on_error]
+        @capped_log = Throttle.new(CAPPED_LOG_INTERVAL)
         @retries = options.fetch(:retries, DEFAULT_RETRIES)
         Retries.checked_count(@retries) unless @retries.nil?
         @warned = {}
@@ -100,9 +137,10 @@ module InternetData
       # Classify one request. Answers nil when `skip` claimed it.
       #
       # A failed LOOKUP is not raised: it lands on `Lookup#error` and the
-      # request is let through. What CAN raise is a misconfiguration - a
-      # condition naming a member the plan does not serve, with
-      # `on_missing_field: :raise`.
+      # request is let through. A capped answer is a failed lookup, `quota_exceeded`
+      # with the basics as `error.result`: nothing is attached, and it is logged.
+      # What CAN raise is a misconfiguration - a condition naming a member the plan
+      # does not serve, with `on_missing_field: :raise`.
       def evaluate(request)
         return nil if @skip&.call(request)
 
@@ -125,12 +163,26 @@ module InternetData
         begin
           result = @client.lookup(ip, retries: @retries, **(agent ? { user_agent: agent } : {}))
         rescue InternetData::Error => e
+          log_capped(e)
           return Lookup.new(blocked: @fail_closed, ip: ip, error: e)
         end
         decide(ip, result, claim)
       end
 
       private
+
+      # A capped answer raised `quota_exceeded` with its basics: every lookup now
+      # fails until the allowance is raised or its window ends, so it is an error
+      # worth a line, once a minute and never one per request.
+      def log_capped(error)
+        return unless error.kind == :quota_exceeded && !error.result.nil?
+        return unless @capped_log.pass?
+
+        message = "lookups fail with quota_exceeded: #{error.message}. Requests " \
+                  "#{@fail_closed ? 'are refused' : 'pass with no answer attached'} until the allowance " \
+                  'is raised or its window ends.'
+        @on_error ? @on_error.call(message) : Kernel.warn("[internetdata] error: #{message}")
+      end
 
       def unresolved
         warn_once(

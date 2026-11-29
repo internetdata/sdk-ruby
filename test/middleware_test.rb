@@ -124,6 +124,69 @@ class MiddlewareTest < Minitest::Test
     assert_equal :rate_limited, lookup.error.kind
   end
 
+  # A capped lookup is a failed one: nothing attached, let through or refused
+  # under fail_closed, and one error-level line naming quota_exceeded a minute
+  # however many requests fail open. A key's lookups past the allowance would
+  # otherwise run on without the fields a condition was written for.
+  def test_a_capped_lookup_fails_open_with_nothing_attached_and_logs_once_a_minute
+    c = MIDDLEWARE.fetch('capped')
+    log = c['expect']['log']
+    assert_equal %w[error quota_exceeded], [log['level'], log['names']]
+    assert_equal log['atMostPerSeconds'], InternetData::Middleware::CAPPED_LOG_INTERVAL
+    client, calls = serving(c['body'])
+    errors = []
+    subject = core(client: client, block_condition: { location: { country: 'AT' } },
+                   on_error: ->(m) { errors << m }, on_warn: ->(m) { flunk("warned: #{m}") })
+    now = 1000.0
+    interval = InternetData::Middleware::CAPPED_LOG_INTERVAL
+    throttle = InternetData::Middleware::Throttle.new(interval, clock: -> { now })
+    subject.instance_variable_set(:@capped_log, throttle)
+
+    5.times do
+      lookup = subject.evaluate(Req.new)
+
+      refute lookup.blocked?, 'it fails open'
+      assert_nil lookup.result, 'with nothing attached'
+      assert_equal :quota_exceeded, lookup.error.kind
+      assert_equal true, lookup.error.result.cap_reached, 'the basics stay on the error'
+    end
+    assert_equal 5, calls.length, 'the client had no cache, so every request looked up'
+    assert_equal 1, errors.length, 'one line however many requests fail open'
+    assert_match(/quota_exceeded/, errors.first)
+    refute_match(/\d/, errors.first, 'no figure')
+
+    now += 59.9
+    subject.evaluate(Req.new)
+    assert_equal 1, errors.length, 'still inside the minute'
+    now += 0.1
+    2.times { subject.evaluate(Req.new) }
+    assert_equal 2, errors.length, 'a minute on it logs again'
+  end
+
+  def test_a_capped_lookup_is_refused_under_fail_closed_and_each_middleware_logs_for_itself
+    client, = serving(MIDDLEWARE.fetch('capped')['body'])
+    lines = { first: [], second: [] }
+    closed = core(client: client, block_condition: { location: { country: 'AT' } }, fail_closed: true,
+                  on_error: ->(m) { lines[:first] << m })
+    other = core(client: client, on_error: ->(m) { lines[:second] << m })
+
+    assert closed.evaluate(Req.new).blocked?
+    refute other.evaluate(Req.new).blocked?, 'no condition, nothing to refuse'
+    assert_equal [1, 1], [lines[:first].length, lines[:second].length]
+    assert_match(/refused/, lines[:first].first)
+  end
+
+  # Only a capped answer is logged as one: any other failure is as quiet as it was.
+  def test_no_other_failure_logs_an_error
+    client, = serving({ 'ip' => PUBLIC_IP, 'error' => 'overage cap reached' }, status: 429)
+    errors = []
+    lookup = core(client: client, on_error: ->(m) { errors << m }).evaluate(Req.new)
+
+    assert_equal :quota_exceeded, lookup.error.kind
+    assert_nil lookup.error.result
+    assert_empty errors, 'a 429 holds no answer'
+  end
+
   def test_a_private_client_address_warns_once_and_never_reaches_the_network
     client, calls = serving(PAID)
     warnings = []
