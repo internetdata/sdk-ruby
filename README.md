@@ -23,7 +23,7 @@ Requires Ruby 3.3 or newer, and libcurl at runtime, which the `curl` package bri
 
 ## Usage
 
-**No API key needed to try it.** A lookup without one answers the basics: an address's location, network and reverse DNS, and its Tor, relay and anycast flags. The address's company and its abuse contact are not in the basics: they come with a free key's full answers or a paid plan. A free key answers every field on its organization's first lookups each UTC day, then the basics.
+**No API key needed to try it.** A lookup without one answers the basics: an address's location, network and reverse DNS, and its Tor, relay and anycast flags. The address's company and its abuse contact are not in the basics: they come with a free key's full answers or a paid plan. A free key answers every field on its organization's first lookups each UTC day, then a lookup raises `quota_exceeded` with the basics ([below](#when-the-allowance-is-used-up)).
 
 ```ruby
 require 'internetdata'
@@ -38,7 +38,7 @@ result.is_tor               # => false
 
 ### With an API key
 
-A paid plan answers every field: the VPN, proxy, hosting and CDN flags as well, the detail behind each flag, and an address's city, Whois, RWHOIS and hosted domains. A free key answers every field on its organization's first lookups each UTC day, then the basics. Create a key in the [console](https://app.internetdata.io), then pass it in:
+A paid plan answers every field: the VPN, proxy, hosting and CDN flags as well, the detail behind each flag, and an address's city, Whois, RWHOIS and hosted domains. A free key answers every field on its organization's first lookups each UTC day, then a lookup raises `quota_exceeded` ([below](#when-the-allowance-is-used-up)). Create a key in the [console](https://app.internetdata.io), then pass it in:
 
 ```ruby
 client = InternetData::Client.new(api_key: ENV['INTERNETDATA_API_KEY'])
@@ -48,6 +48,22 @@ result.is_vpn                # => true, on a paid plan
 result.vpn['provider_name']  # => "Mullvad", on a paid plan
 result.location['city']      # => "Vienna", on a paid plan
 ```
+
+### When the allowance is used up
+
+A key answers every field until its organization's lookups with every field are used up: a free key's for the UTC day, a paid key's quota and then its overage cap. Past that the API keeps answering, with the basics and `cap_reached: true`, so an app reading the answer would run on without the fields it was built on and nobody would notice. From 3.0.0 that lookup raises instead: an `InternetData::Error` of kind `:quota_exceeded`, status 200, never retried, carrying the answer as `result`. No client option turns it off, and catching it is how you carry on:
+
+```ruby
+begin
+  result = client.lookup('146.70.116.130')
+rescue InternetData::Error => e
+  raise unless e.kind == :quota_exceeded && e.result
+
+  result = e.result  # the basics, with cap_reached true
+end
+```
+
+`lookup`, `my_ip` with a key, `lookup_asn` and `lookup_domain` raise it, and so does an answer from the cache. A batch entry that is capped carries it as its value, as a failing address does, and the batch still returns. A private address and an answer to no key never raise: neither carries the flag, and a day of keyless lookups spent is a `:quota_exceeded` with status 429 and no `result`. A capped answer is cached for at most a minute, and each hit raises again.
 
 ### AS and domain lookups
 
@@ -115,7 +131,7 @@ results.each do |ip, result|
 end
 ```
 
-Results are keyed by address, in the order you first listed each one, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own.
+Results are keyed by address, in the order you first listed each one, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own. An address whose answer is capped carries `:quota_exceeded`, and its `result` is that answer.
 
 How many chunks are in flight at once, how many times a failed chunk is retried, and how long each chunk's request may take are configurable per call:
 
@@ -133,6 +149,8 @@ client = InternetData::Client.new
 result = client.lookup('146.70.116.130')   # API request
 result2 = client.lookup('146.70.116.130')  # no API request, result was cached
 ```
+
+A capped answer is held for a minute at most, or your TTL when that is shorter, and each lookup of it raises `:quota_exceeded` again without a request.
 
 You can change the default cache variables (max size, TTL in seconds) on initialization, or even disable it:
 
@@ -317,15 +335,14 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-The basics leave out the VPN, proxy, hosting, CDN, bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and their detail (`bot` names the bot behind `is_bot`), the network's type, an address's company and its abuse contact, an address's city and the rest of its paid location, its Whois, RWHOIS and hosted domains, and the paid members inside each shared object, such as `location['city']`. A free key's answer carries `trial_expired`, which keeps that name: true once its organization's full answers for the UTC day are used, when the answer has the basics. A paid key's carries `cap_reached`, true once its organization's overage cap is reached, when the answer has the basics and isn't billed. A field is present when your plan includes it and `nil` when it does not. `nil` means "not in your plan"; `false` means "we checked, and no".
+The basics leave out the VPN, proxy, hosting, CDN, bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and their detail (`bot` names the bot behind `is_bot`), the network's type, an address's company and its abuse contact, an address's city and the rest of its paid location, its Whois, RWHOIS and hosted domains, and the paid members inside each shared object, such as `location['city']`. Every answer to a key carries `cap_reached`: false while the answer has every field, true once the organization's lookups with every field are used up, and then the call raises (above). A field is present when your plan includes it and `nil` when it does not, the flags, the network's type, `company` and `abuse` included, never `false`, `""` or `{}`. `nil` means "not in your plan"; `false` means "we checked, and no".
 
 ```ruby
 result.vpn?                   # false when absent, for when you only want the flag
 result.included?(:is_vpn)     # false on the basics: not in your plan
 result.company                # nil on the basics, and so is result.abuse
 result.location.key?('city')  # false on the basics
-result.trial_expired == true  # a free key's full answers for the day are used
-result.cap_reached == true    # a paid key is past its overage cap
+result.cap_reached            # false on an answer with every field, nil without a key
 ```
 
 ## Other Libraries
