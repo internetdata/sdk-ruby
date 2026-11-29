@@ -26,9 +26,11 @@ module InternetData
     # @param api_key [String, nil] without one a lookup answers the basics: an
     #   address's location, network, reverse DNS and its Tor, relay and anycast
     #   flags, an AS's registration and a domain's. A free key answers every
-    #   field on its organization's first lookups each UTC day, then the basics.
-    #   A batch needs a key on a paid plan, and the databases a key carrying the
-    #   `db.download` scope. It is trimmed, and a key of blanks alone is no key.
+    #   field on its organization's first lookups each UTC day, then raises
+    #   `:quota_exceeded` carrying the basics as {Error#result}, as a paid key
+    #   past its quota or overage cap does. A batch needs a key on a paid plan,
+    #   and the databases a key carrying the `db.download` scope. It is trimmed,
+    #   and a key of blanks alone is no key.
     # @param base_url [String] the API; {#oauth} signs in at its apex, `api.`
     #   dropped and `api-<env>.` becoming `<env>.`, and at any other URL as given.
     # @param cache [Boolean] pass false to disable caching.
@@ -86,6 +88,12 @@ module InternetData
     # A bogon is answered locally and never reaches the network. Everything else
     # is served, then cached for this instance.
     #
+    # An answer with `cap_reached` true, the basics alone because the
+    # organization's lookups with every field are used up, is raised as
+    # `:quota_exceeded`, status 200, never retried, fresh or from the cache (which
+    # holds it a minute at most). Catch it to carry on: {Error#result} is the
+    # answer, with the basics. No option turns the raise off.
+    #
     # @param retries [Integer, nil] extra attempts, for THIS call only.
     # @param timeout [Numeric, nil] seconds each attempt may take, for THIS call only.
     # @param user_agent [String, nil] the `User-Agent` of the request you are
@@ -96,44 +104,11 @@ module InternetData
     #   agent's. A bogon is still answered locally, with no `user_agent`.
     # @raise [Error] `:bad_request`, before any request, for anything but an IP
     #   address: {#lookup_asn} and {#lookup_domain} look an AS and a domain up.
+    # @raise [Error] `:quota_exceeded` for a capped answer, whose `result` is it.
     # @raise [ArgumentError] for a `user_agent` that is not a String.
     # @return [Result]
     def lookup(ip, retries: nil, timeout: nil, user_agent: nil)
-      # Here as well as in the transport: a bogon or a cached answer returns before any request.
-      Transport.checked_timeout(timeout) unless timeout.nil?
-      Retries.checked_count(retries) unless retries.nil?
-      agent = Transport.checked_user_agent(user_agent)
-      # Judged, cached and sent as the IPv4 address it carries, if it is mapped.
-      ip = Bogon.unmapped(ip)
-      # The API answers an AS or a domain at this path too, as an answer this call
-      # cannot read, so one is refused unsent rather than retried as unreadable.
-      unless Bogon.address?(ip)
-        raise Error.new(:bad_request, "'#{ip}' is not an IP address: look up an AS with lookup_asn, " \
-                                      'and a domain with lookup_domain')
-      end
-      return Bogon.result(ip) if Bogon.bogon?(ip)
-
-      key = key_of(ip, agent)
-      loop do
-        hit = @cache&.get(key)
-        return hit unless hit.nil?
-
-        flight, leader = board(key)
-        return fetch(ip, agent, retries, timeout) if flight.nil?
-
-        if leader
-          # Read once more now the address is boarded: a leader that landed
-          # between the miss above and boarding has already cached its answer.
-          hit = @cache.get(key)
-          return unboard(key, flight, :served, hit) unless hit.nil?
-
-          return lead(key, flight) { fetch(ip, agent, retries, timeout) }
-        end
-        state, value = flight.wait
-        return value if state == :served
-        raise value if state == :failed
-        # :abandoned - its leader never finished, so this caller asks again.
-      end
+      uncapped(answer_for(ip, retries, timeout, user_agent))
     end
 
     # What every database says about one AS. Sent as given, so `9009` and
@@ -142,12 +117,15 @@ module InternetData
     #
     # @param retries [Integer, nil] extra attempts, for THIS call only.
     # @param timeout [Numeric, nil] seconds each attempt may take, for THIS call only.
+    # @raise [Error] `:quota_exceeded` for a capped answer, as {#lookup} raises it.
     # @return [AsnResult]
     def lookup_asn(asn, retries: nil, timeout: nil)
       Retries.checked_count(retries) unless retries.nil?
-      Retries.with_retries(retries || @retries) do
-        Transport.asn_result(@transport.asn_request(asn, timeout: timeout).run)
-      end
+      uncapped(
+        Retries.with_retries(retries || @retries) do
+          Transport.asn_result(@transport.asn_request(asn, timeout: timeout).run)
+        end,
+      )
     end
 
     # What every database says about one domain. Sent as given: the API reads it
@@ -156,12 +134,15 @@ module InternetData
     #
     # @param retries [Integer, nil] extra attempts, for THIS call only.
     # @param timeout [Numeric, nil] seconds each attempt may take, for THIS call only.
+    # @raise [Error] `:quota_exceeded` for a capped answer, as {#lookup} raises it.
     # @return [DomainResult]
     def lookup_domain(domain, retries: nil, timeout: nil)
       Retries.checked_count(retries) unless retries.nil?
-      Retries.with_retries(retries || @retries) do
-        Transport.domain_result(@transport.domain_request(domain, timeout: timeout).run)
-      end
+      uncapped(
+        Retries.with_retries(retries || @retries) do
+          Transport.domain_result(@transport.domain_request(domain, timeout: timeout).run)
+        end,
+      )
     end
 
     # What every database says about the address this client is calling from.
@@ -176,13 +157,16 @@ module InternetData
     # otherwise be told where it used to be.
     #
     # @param user_agent [String, nil] as {#lookup} takes it.
+    # @raise [Error] `:quota_exceeded` for a capped answer, as {#lookup} raises it.
     # @return [Result]
     def my_ip(retries: nil, timeout: nil, user_agent: nil)
       Retries.checked_count(retries) unless retries.nil?
       agent = Transport.checked_user_agent(user_agent)
-      Retries.with_retries(retries || @retries) do
-        Transport.lookup_result(@transport.myip_request(timeout: timeout, user_agent: agent).run)
-      end
+      uncapped(
+        Retries.with_retries(retries || @retries) do
+          Transport.lookup_result(@transport.myip_request(timeout: timeout, user_agent: agent).run)
+        end,
+      )
     end
 
     # What this client's key is entitled to, and how much of it has been used.
@@ -225,7 +209,10 @@ module InternetData
     # endpoint needs a paid plan: without a key every address in a request of
     # two or more carries an `:unauthorized` error, and a free-plan key's
     # request of two or more a `:bad_request` (HTTP 402). A request of one
-    # address is answered as its lookup would be.
+    # address is answered as its lookup would be. An address whose answer has
+    # `cap_reached` true carries `:quota_exceeded`, with that answer as its
+    # {Error#result}, as {#lookup} raises it, fresh or from the cache; the batch
+    # still returns.
     #
     # @param concurrency [Integer, nil] chunks in flight, for THIS batch only.
     #   Anything but an Integer from 1 is refused as `:bad_request` before any
@@ -291,10 +278,58 @@ module InternetData
 
       # Reinstated in input order: a hydra settles in completion order, and a
       # caller iterating the hash should see what they passed in.
-      asked.to_h { |ip| [ip, answers[Bogon.unmapped(ip)]] }
+      asked.to_h { |ip| [ip, entry_of(answers[Bogon.unmapped(ip)])] }
     end
 
     private
+
+    # A lookup's answer, or the `:quota_exceeded` it is when `cap_reached` is true,
+    # holding it. Raised outside the retries: a capped answer is a 200 and is
+    # never asked for again.
+    def uncapped(answer)
+      raise Error.capped(answer) if answer.cap_reached?
+
+      answer
+    end
+
+    # The address lookup before the raise: a cached answer, one a concurrent call
+    # fetched, or one fetched here, capped or not.
+    def answer_for(ip, retries, timeout, user_agent)
+      Transport.checked_timeout(timeout) unless timeout.nil?
+      Retries.checked_count(retries) unless retries.nil?
+      agent = Transport.checked_user_agent(user_agent)
+      # Judged, cached and sent as the IPv4 address it carries, if it is mapped.
+      ip = Bogon.unmapped(ip)
+      # The API answers an AS or a domain at this path too, as an answer this call
+      # cannot read, so one is refused unsent rather than retried as unreadable.
+      unless Bogon.address?(ip)
+        raise Error.new(:bad_request, "'#{ip}' is not an IP address: look up an AS with lookup_asn, " \
+                                      'and a domain with lookup_domain')
+      end
+      return Bogon.result(ip) if Bogon.bogon?(ip)
+
+      key = key_of(ip, agent)
+      loop do
+        hit = @cache&.get(key)
+        return hit unless hit.nil?
+
+        flight, leader = board(key)
+        return fetch(ip, agent, retries, timeout) if flight.nil?
+
+        if leader
+          # Read once more now the address is boarded: a leader that landed
+          # between the miss above and boarding has already cached its answer.
+          hit = @cache.get(key)
+          return unboard(key, flight, :served, hit) unless hit.nil?
+
+          return lead(key, flight) { fetch(ip, agent, retries, timeout) }
+        end
+        state, value = flight.wait
+        return value if state == :served
+        raise value if state == :failed
+        # :abandoned - its leader never finished, so this caller asks again.
+      end
+    end
 
     # Whether `value` can be a batch's concurrency: chunks in flight are counted
     # whole, and a hydra allowed fewer than one runs nothing.
@@ -429,6 +464,12 @@ module InternetData
       sleep(Retries.delay_for(e, attempts[chunk]))
       enqueue.call(chunk)
       nil
+    end
+
+    # A batch entry as the caller gets it: a capped answer is the error a lookup of
+    # it raises, one per address, and any other answer or error as it is.
+    def entry_of(answer)
+      answer.is_a?(Result) && answer.cap_reached? ? Error.capped(answer) : answer
     end
 
     # What a batch takes for an address another call was fetching: that call's

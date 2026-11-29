@@ -10,12 +10,13 @@ module InternetData
   # serve one of them the other's shape. Errors are never stored and bogons
   # never reach it.
   #
-  # A reduced answer, one past a free key's full answers for the day or a
-  # reached cap's, ends with the allowance's window (on the free plan, the UTC
-  # day) or a raised cap, so it stays a minute at most rather than the TTL. It
-  # is still cached, or a busy process would send every repeat to the API.
+  # A capped answer, one whose `cap_reached` is true (past a free key's full
+  # answers for the day, or a paid key's quota or overage cap), ends with the
+  # allowance's window (on the free plan, the UTC day) or a raised cap, so it
+  # stays a minute at most rather than the TTL. It is still cached, or a busy
+  # process would send every repeat to the API; the client raises on each hit.
   class Cache
-    # The longest a reduced answer is held, in seconds.
+    # The longest a capped answer is held, in seconds.
     REDUCED_TTL = 60
 
     def initialize(max_size:, ttl:)
@@ -54,8 +55,7 @@ module InternetData
     private
 
     def life_of(value)
-      reduced = value.respond_to?(:trial_expired?) && (value.trial_expired? || value.cap_reached?)
-      reduced ? [@ttl, REDUCED_TTL].min : @ttl
+      value.respond_to?(:cap_reached?) && value.cap_reached? ? [@ttl, REDUCED_TTL].min : @ttl
     end
 
     def now

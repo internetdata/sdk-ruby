@@ -143,21 +143,11 @@ module InternetData
       @raw['backlinks']
     end
 
-    # On answers to a key on the free plan only: false while its organization's
-    # lookups of the UTC day answer every field, true once those are used and
-    # the answer has the basics; nil on any other.
-    def trial_expired
-      @raw['trial_expired']
-    end
-
-    # `trial_expired` with an absent member read as false.
-    def trial_expired?
-      @raw['trial_expired'] == true
-    end
-
-    # On answers to a key on a paid plan only: false while the answer has every
-    # field, true once its organization's overage cap is reached and the answer
-    # has the basics, which is not billed; nil on any other.
+    # On every answer to a key: false while the answer has every field, true
+    # once its organization's lookups with every field are used up (a free key's
+    # for the UTC day, a paid key's quota or overage cap) and the answer has the
+    # basics; nil on an answer to no key. A true one is never returned: the call
+    # raises `:quota_exceeded` carrying it as {Error#result}.
     def cap_reached
       @raw['cap_reached']
     end

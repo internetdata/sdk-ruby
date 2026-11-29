@@ -11,6 +11,11 @@ module InternetData
   # `Retry-After`; retrying works. A spent quota carries no such header and
   # retrying will not help until the window rolls over or the limit is raised.
   # The header is the only thing that distinguishes them.
+  #
+  # A third `:quota_exceeded` is an answer rather than a failure: a 200 whose
+  # `cap_reached` is true, carrying the basics because the organization's lookups
+  # with every field are used up (a free key's for the UTC day, a paid key's quota
+  # or overage cap). {Error#result} holds that answer; its `status` is 200.
   class Error < StandardError
     KINDS = %i[
       bad_request unauthorized forbidden rate_limited quota_exceeded server_error network
@@ -25,12 +30,27 @@ module InternetData
     # message is the API's own words.
     attr_reader :kind, :status, :rc, :retry_after_seconds
 
-    def initialize(kind, message, status: nil, rc: nil, retry_after_seconds: nil)
+    # The answer a `:quota_exceeded` that carries one holds, a {Result},
+    # {AsnResult} or {DomainResult} as the call returns, so a rescue still has
+    # the basics. nil on every other error.
+    attr_reader :result
+
+    # What a capped answer says, whatever the plan and whatever the figure.
+    CAPPED_MESSAGE = "this organization's lookups with every field are used up; this answer has the basics"
+
+    def initialize(kind, message, status: nil, rc: nil, retry_after_seconds: nil, result: nil)
       super(message)
       @kind = kind
       @status = status
       @rc = rc
       @retry_after_seconds = retry_after_seconds
+      @result = result
+    end
+
+    # The error a capped answer is: `:quota_exceeded`, status 200, never retried,
+    # holding `result`.
+    def self.capped(result)
+      new(:quota_exceeded, CAPPED_MESSAGE, status: 200, result: result)
     end
 
     # Whether retrying this exact request could succeed.

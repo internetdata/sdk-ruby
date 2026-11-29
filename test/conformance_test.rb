@@ -96,41 +96,33 @@ class ConformanceTest < Minitest::Test
   end
 
   # Absent is "not in your plan" and must never read as false or 0, and that
-  # holds inside a shared object too: the free answer's location has no city.
+  # holds inside a shared object too: the free answer's location has no city. The
+  # held members (the eight flags, asn.type, company and abuse) read absent as
+  # every other one does, with no exception. A case whose body says
+  # `cap_reached: true` must raise, with the answer as the error's `result`, and
+  # one that does not must not: so a suite that skipped `raises` would fail here.
   def test_lookup_preserves_absent_versus_false_across_every_plan_shape
     CORPUS['lookup'].each do |c|
-      result = corpus_lookup(c)
       expect = c['expect']
+      calls, outcomes = corpus_lookup(c)
 
-      expect['present'].each do |field, value|
-        assert_equal value, result.public_send(field), "#{c['name']}: #{field} should be #{value.inspect}"
-        assert result.included?(field), "#{c['name']}: #{field} should be included"
-        next unless [true, false].include?(value)
-
-        assert_equal value, result.public_send(predicate_for(field)), "#{c['name']}: #{field} predicate"
-      end
-      expect['objects'].each do |field|
-        value = result.public_send(field)
-        assert value.is_a?(Hash) || value.is_a?(Array), "#{c['name']}: #{field} should be present"
-      end
-      expect['empty'].each do |field|
-        assert_empty result.public_send(field), "#{c['name']}: #{field} must be present and empty"
-        assert result.included?(field), "#{c['name']}: #{field} must be included"
-      end
-      expect['absent'].each do |field|
-        assert_nil result.public_send(field), "#{c['name']}: #{field} must be ABSENT, not false"
-        refute result.included?(field), "#{c['name']}: #{field} must not be reported as included"
-        next unless result.respond_to?(predicate_for(field))
-
-        # A predicate coalesces absent to false rather than passing nil on, so
-        # `if result.vpn?` is never a three-way question.
-        assert_equal false, result.public_send(predicate_for(field)),
-                     "#{c['name']}: #{predicate_for(field)} must answer false, never nil"
-      end
-      (expect['absentIn'] || {}).each do |object, members|
-        members.each do |member|
-          refute result.public_send(object).key?(member), "#{c['name']}: #{object}.#{member} must be ABSENT"
+      assert_equal c['body']['cap_reached'] == true, expect.key?('raises'),
+                   "#{c['name']}: the case raises exactly when its body is capped"
+      assert_equal c['repeat'] || 1, outcomes.length, c['name']
+      outcomes.each do |outcome|
+        if expect.key?('raises')
+          error = outcome
+          assert_kind_of InternetData::Error, error, "#{c['name']}: the call must raise"
+          assert_raised_as(expect['raises'], error, c['name'])
+          assert_kind_of answer_class(c), error.result, "#{c['name']}: result is the call's answer"
+          assert_shape(c['name'], error.result, expect['result'])
+        else
+          assert_kind_of answer_class(c), outcome, "#{c['name']}: the call must answer"
+          assert_shape(c['name'], outcome, expect)
         end
+      end
+      if expect['httpRequests']
+        assert_equal expect['httpRequests'], calls.length, "#{c['name']}: requests that reached the stub"
       end
 
       Typhoeus::Expectation.clear
@@ -151,6 +143,7 @@ class ConformanceTest < Minitest::Test
         assert_equal c['expect']['retryable'], error.retryable?, "#{name}, #{c['name']}: retryable"
         assert_equal c['status'], error.status, "#{name}, #{c['name']}: status"
         assert_equal c['body']['rc'], error.rc, "#{name}, #{c['name']}: rc"
+        assert_nil error.result, "#{name}, #{c['name']}: an error from the status holds no answer"
         if c['expect']['message']
           assert_equal c['expect']['message'], error.message, "#{name}, #{c['name']}: message"
         end
@@ -266,6 +259,42 @@ class ConformanceTest < Minitest::Test
       assert_equal kind.to_sym, got[ip].kind, ip
     end
     assert_equal c['expect']['httpRequests'], calls.length
+  end
+
+  # An entry past its organization's allowance is that entry's `quota_exceeded`,
+  # carrying its answer, and the batch returns the rest: fresh, and again from
+  # the cache, where the second batch sends nothing.
+  def test_a_capped_entry_raises_and_the_batch_returns_fresh_and_from_the_cache
+    %w[a-capped-entry-raises-and-the-batch-returns a-capped-entry-cache-hit-raises-again].each do |name|
+      c = corpus_batch(name)
+      routes = c['input'].to_h { |ip| [ip, { body: c['serve'].fetch(ip) { answer(ip) } }] }
+      calls = stub_lookups(routes)
+      # Retries are on, so an entry retried as a failure would show in the count.
+      client = InternetData::Client.new(retries: 2)
+
+      (c['repeat'] || 1).times do
+        got = client.lookup_batch(c['input'])
+
+        assert_equal c['expect']['keys'], got.keys, name
+        c['input'].each do |ip|
+          next if c['expect']['errorKeys'].include?(ip)
+
+          assert_kind_of InternetData::Result, got[ip], "#{name}: #{ip} still answers"
+        end
+        c['expect']['errorKeys'].each do |ip|
+          error = got[ip]
+          assert_kind_of InternetData::Error, error, "#{name}: #{ip} must carry its error"
+          assert_equal c['expect']['errorKinds'][ip].to_sym, error.kind, "#{name}: #{ip}"
+          assert_raised_as(c['expect']['errorRaises'][ip], error, "#{name}: #{ip}")
+          c['expect']['errorResults'][ip]['present'].each do |field, value|
+            assert_equal value, error.result.public_send(field), "#{name}: #{ip} result.#{field}"
+          end
+        end
+      end
+
+      assert_equal c['expect']['httpRequests'], calls.length, "#{name}: requests that reached the stub"
+      Typhoeus::Expectation.clear
+    end
   end
 
   def test_two_clients_never_share_a_cached_answer
@@ -394,15 +423,72 @@ class ConformanceTest < Minitest::Test
     end
   end
 
-  # One corpus case's call, answered with its body.
+  # One corpus case's call, answered with its body and made `repeat` times on
+  # one client: the requests that reached the stub, and each call's outcome, the
+  # answer or the error it raised.
   def corpus_lookup(c)
     path, call = {
       'lookup' => ["/#{c['target']}", ->(client) { client.lookup(c['target']) }],
       'lookupAsn' => ["/asn/#{c['target']}", ->(client) { client.lookup_asn(c['target']) }],
       'lookupDomain' => ["/domain/#{c['target']}", ->(client) { client.lookup_domain(c['target']) }],
     }.fetch(c['call'])
-    stub_api(path, c['status'], c['body'])
-    call.call(InternetData::Client.new)
+    calls = stub_api(path, c['status'], c['body'])
+    client = InternetData::Client.new
+    outcomes = Array.new(c['repeat'] || 1) do
+      call.call(client)
+    rescue InternetData::Error => e
+      e
+    end
+    [calls, outcomes]
+  end
+
+  def answer_class(c)
+    { 'lookup' => InternetData::Result, 'lookupAsn' => InternetData::AsnResult,
+      'lookupDomain' => InternetData::DomainResult }.fetch(c['call'])
+  end
+
+  # The error a capped answer raises, as the corpus words it.
+  def assert_raised_as(raises, error, where)
+    assert_equal raises['kind'], error.kind.to_s, "#{where}: kind"
+    assert_equal raises['retryable'], error.retryable?, "#{where}: retryable"
+    assert_equal raises['status'], error.status, "#{where}: status"
+    assert_equal raises['message'], error.message, "#{where}: message"
+  end
+
+  # What the corpus says an answer holds: what is present and with which value,
+  # which objects, which are empty, and which are ABSENT, at the top level and
+  # inside an object.
+  def assert_shape(name, result, expect)
+    expect['present'].each do |field, value|
+      assert_equal value, result.public_send(field), "#{name}: #{field} should be #{value.inspect}"
+      assert result.included?(field), "#{name}: #{field} should be included"
+      next unless [true, false].include?(value)
+
+      assert_equal value, result.public_send(predicate_for(field)), "#{name}: #{field} predicate"
+    end
+    expect['objects'].each do |field|
+      value = result.public_send(field)
+      assert value.is_a?(Hash) || value.is_a?(Array), "#{name}: #{field} should be present"
+    end
+    expect['empty'].each do |field|
+      assert_empty result.public_send(field), "#{name}: #{field} must be present and empty"
+      assert result.included?(field), "#{name}: #{field} must be included"
+    end
+    expect['absent'].each do |field|
+      assert_nil result.public_send(field), "#{name}: #{field} must be ABSENT, never false, empty or {}"
+      refute result.included?(field), "#{name}: #{field} must not be reported as included"
+      next unless result.respond_to?(predicate_for(field))
+
+      # A predicate coalesces absent to false rather than passing nil on, so
+      # `if result.vpn?` is never a three-way question.
+      assert_equal false, result.public_send(predicate_for(field)),
+                   "#{name}: #{predicate_for(field)} must answer false, never nil"
+    end
+    (expect['absentIn'] || {}).each do |object, members|
+      members.each do |member|
+        refute result.public_send(object).key?(member), "#{name}: #{object}.#{member} must be ABSENT"
+      end
+    end
   end
 
   def predicate_for(field)
