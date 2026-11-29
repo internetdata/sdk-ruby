@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.2 are described by their release commits.
 
+## 2.21.0 - 2026-11-29
+
+### Fixes
+
+- Hand back a lookup answer without company or abuse instead of failing the call ([`e7de982`](https://github.com/internetdata/sdk-ruby/commit/e7de982ff3fa18b6f32d88bd45b1c015b8c7d205))
+- README: what a lookup without a key answers ([`7df85f2`](https://github.com/internetdata/sdk-ruby/commit/7df85f22056f6bebd441168ac0d9f344e31fd1d6))
+
 ## 2.20.1 - 2026-11-28
 
 ### Fixes
