@@ -2,6 +2,20 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.2 are described by their release commits.
 
+## 3.0.0 - 2026-11-29
+
+### Breaking changes
+
+- Raise quota_exceeded for an answer past the organization's allowance, and drop trial_expired ([`0a75d03`](https://github.com/internetdata/sdk-ruby/commit/0a75d032bfc4c1ea04114199c3a49a9f1b73c0a0))
+
+### Features
+
+- Middleware: a capped lookup fails open with nothing attached and logs an error ([`ae2f342`](https://github.com/internetdata/sdk-ruby/commit/ae2f3420049d684fa3cfdfa986d885b9d5c0849b))
+
+### Fixes
+
+- Spec 2026.11.29: every key's answer carries cap_reached, and trial_expired goes ([`2fd13c2`](https://github.com/internetdata/sdk-ruby/commit/2fd13c25542817c775d339f9b8bd3f624700ad06))
+
 ## 2.21.0 - 2026-11-29
 
 ### Fixes
