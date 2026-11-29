@@ -13,7 +13,7 @@ class MiddlewareTest < Minitest::Test
   include TestHelper
 
   MIDDLEWARE = TestHelper::CORPUS['middleware']
-  UNLIMITED = TestHelper::CORPUS['lookup'].find { |c| c['name'] == 'unlimited-answer' }.fetch('body')
+  FREE = TestHelper::CORPUS['lookup'].find { |c| c['name'] == 'free-answer' }.fetch('body')
   PAID = TestHelper::CORPUS['lookup'].find { |c| c['name'] == 'paid-full-shape' }.fetch('body')
   PUBLIC_IP = PAID.fetch('ip')
 
@@ -78,7 +78,7 @@ class MiddlewareTest < Minitest::Test
   end
 
   def test_enriches_without_blocking_when_no_condition_is_configured
-    client, = serving(UNLIMITED)
+    client, = serving(FREE)
     lookup = core(client: client).evaluate(Req.new)
 
     refute lookup.blocked?
@@ -88,7 +88,7 @@ class MiddlewareTest < Minitest::Test
   end
 
   def test_a_country_condition_blocks_without_a_key_and_another_country_passes
-    client, = serving(UNLIMITED)
+    client, = serving(FREE)
     blocking = core(client: client, block_condition: { location: { country: %w[DE AT] } })
     passing = core(client: client, block_condition: { location: { country: 'DE' } })
 
@@ -142,7 +142,7 @@ class MiddlewareTest < Minitest::Test
   end
 
   def test_a_missing_member_warns_once_or_raises_on_request
-    client, = serving(UNLIMITED)
+    client, = serving(FREE)
     warnings = []
     warned = core(client: client, block_condition: { 'is_hosting' => true }, on_warn: ->(m) { warnings << m })
     2.times { warned.evaluate(Req.new) }
@@ -155,11 +155,11 @@ class MiddlewareTest < Minitest::Test
     assert_match(/does not include/, error.message)
   end
 
-  # location is on every plan and its city is not, so a city condition on
-  # Unlimited can never fire: it is reported by its path, not passed over
+  # location is on every plan and its city is not, so a city condition on the
+  # free answer can never fire: it is reported by its path, not passed over
   # because location itself was served.
   def test_a_paid_member_inside_an_object_every_plan_gets_is_warned_about_by_its_path
-    client, = serving(UNLIMITED)
+    client, = serving(FREE)
     warnings = []
     lookup = core(client: client, block_condition: { location: { city: 'Vienna' } },
                   on_warn: ->(m) { warnings << m }).evaluate(Req.new)
@@ -167,6 +167,24 @@ class MiddlewareTest < Minitest::Test
     refute lookup.blocked?
     assert_equal 1, warnings.length
     assert_match(/location\.city/, warnings.first)
+  end
+
+  # The free answer carries neither company nor abuse, so a term inside one is
+  # reported by the object's name, never matches and never raises: the core reads
+  # presence from the wire.
+  def test_a_condition_inside_company_or_abuse_on_a_free_answer_reports_the_object
+    client, = serving(FREE)
+    conditions = { 'company' => { company: { name: 'M247' } }, 'abuse' => { abuse: { email: 'abuse@m247.ro' } } }
+
+    conditions.each do |member, condition|
+      warnings = []
+      lookup = core(client: client, block_condition: condition, on_warn: ->(m) { warnings << m }).evaluate(Req.new)
+
+      refute lookup.blocked?, member
+      assert_equal 1, warnings.length, member
+      assert_match(/names #{member}, which/, warnings.first)
+      assert_equal [member], InternetData::Middleware::Condition.missing_members(condition, lookup.result), member
+    end
   end
 
   def test_symbol_keys_work_as_well_as_strings

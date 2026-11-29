@@ -378,8 +378,7 @@ module InternetData
     # is `{}` under a false flag. test/database_test.rb holds this to
     # spec/openapi.yaml.
     REQUIRED = {
-      'LookupResponse' => %i[ip is_bogon is_tor is_relay is_anycast tor relay location asn company hostname
-                             abuse],
+      'LookupResponse' => %i[ip is_bogon is_tor is_relay is_anycast tor relay location asn hostname],
       'ClassDetail' => [],
       'ProxyDetail' => [],
       'PubproxyDetail' => [],
@@ -435,12 +434,13 @@ module InternetData
       'Download' => %i[dataset_id format outcome sample open bytes http_status apikey_id client_ip user_agent created],
     }.freeze
 
-    # The members the spec stopped requiring in 2026.11.26, because Unlimited's answer leaves
-    # them out: absent reads as absent, as any member a plan leaves out does. A served null
-    # is still refused, as it was while they were required.
+    # The members the spec stopped requiring in 2026.11.26 and 2026.11.28, because the free
+    # answer leaves them out: absent reads as absent, as any member a plan leaves out does. A
+    # served null is still refused, as it was while they were required, and a present `company`
+    # or `abuse` still holds its own required members.
     NEVER_NULL = {
       'LookupResponse' => %i[is_bot is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver
-                             is_bittorrent],
+                             is_bittorrent company abuse],
       'Asn' => %i[type],
     }.freeze
 

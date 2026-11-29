@@ -23,12 +23,12 @@ module InternetData
     # Signing a person in with OAuth, which needs no API key at all.
     attr_reader :oauth
 
-    # @param api_key [String, nil] without one a lookup is on Unlimited, the free
-    #   plan: an address's location, network, company, abuse contact, reverse
-    #   DNS and every flag but the paid ones, an AS's registration and a
-    #   domain's, with no daily or monthly cap. A batch needs a key on a paid
-    #   plan, and the databases a key carrying the `db.download` scope. It is
-    #   trimmed, and a key of blanks alone is no key.
+    # @param api_key [String, nil] without one a lookup answers the basics: an
+    #   address's location, network, reverse DNS and its Tor, relay and anycast
+    #   flags, an AS's registration and a domain's. A free key answers every
+    #   field on its organization's first lookups each UTC day, then the basics.
+    #   A batch needs a key on a paid plan, and the databases a key carrying the
+    #   `db.download` scope. It is trimmed, and a key of blanks alone is no key.
     # @param base_url [String] the API; {#oauth} signs in at its apex, `api.`
     #   dropped and `api-<env>.` becoming `<env>.`, and at any other URL as given.
     # @param cache [Boolean] pass false to disable caching.
@@ -89,11 +89,11 @@ module InternetData
     # @param retries [Integer, nil] extra attempts, for THIS call only.
     # @param timeout [Numeric, nil] seconds each attempt may take, for THIS call only.
     # @param user_agent [String, nil] the `User-Agent` of the request you are
-    #   deciding on. With every field (a paid plan, or the trial) the answer then
-    #   carries {Result#user_agent}: the agent it names, and whether this address
-    #   bears that out. An empty one is none. An answer with one is cached apart
-    #   from the address's plain answer and from another agent's. A bogon is still
-    #   answered locally, with no `user_agent`.
+    #   deciding on. With every field (a paid plan, or a free key's full
+    #   answers) the answer then carries {Result#user_agent}: the agent it names,
+    #   and whether this address bears that out. An empty one is none. An answer
+    #   with one is cached apart from the address's plain answer and from another
+    #   agent's. A bogon is still answered locally, with no `user_agent`.
     # @raise [Error] `:bad_request`, before any request, for anything but an IP
     #   address: {#lookup_asn} and {#lookup_domain} look an AS and a domain up.
     # @raise [ArgumentError] for a `user_agent` that is not a String.
@@ -197,7 +197,7 @@ module InternetData
     #
     # Usage counts against the ALLOWANCE WINDOW - on a paid plan the
     # anniversary of the subscription, not the calendar month and not the
-    # billing period, and on the free plan its trial - and it is the same
+    # billing period, and on the free plan the UTC day - and it is the same
     # number a lookup is gated on. It can lag by a few seconds, because
     # requests are counted in memory and flushed in aggregate.
     #

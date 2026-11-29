@@ -68,9 +68,9 @@ module InternetData
       #   only be `not_bot`. One address is looked up with at most
       #   {MAX_AGENTS_PER_ADDRESS} crawler agents an hour: past those, the lookup
       #   sends none, and the request passes as a crawler only where the answer's
-      #   `bot.verified` is true. A keyless client, or a free key past its trial,
-      #   never gets a verdict, so nothing is let through there, and that is
-      #   warned of once under `on_missing_field`.
+      #   `bot.verified` is true. A keyless client, or a free key past its full
+      #   answers for the day, never gets a verdict, so nothing is let through
+      #   there, and that is warned of once under `on_missing_field`.
       def initialize(default_ip_selector, user_agent_of = DEFAULT_USER_AGENT, **options)
         Condition.validate!(options[:block_condition])
         @condition = options[:block_condition]
@@ -196,14 +196,14 @@ module InternetData
       end
 
       # An agent went with the lookup and the served answer carries no verdict:
-      # a keyless client, or a free key past its trial, is never answered one,
-      # so allow_bots lets no crawler through.
+      # a keyless client, or a free key past its full answers for the day, is
+      # never answered one, so allow_bots lets no crawler through.
       def report_unanswered_agent(result)
         return if @on_missing_field == :ignore || result.included?(:user_agent)
 
         report('allow_bots sends the request\'s User-Agent, but the answer carries no user_agent ' \
                'verdict, which your plan does not include, so no crawler is let through. A key on ' \
-               'a paid plan, or on its trial, is answered one.')
+               'a paid plan, or a free key within its full answers, is answered one.')
       end
 
       def report(message)

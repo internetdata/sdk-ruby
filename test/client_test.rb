@@ -110,7 +110,7 @@ class ClientTest < Minitest::Test
     end
   end
 
-  def test_a_bogon_answer_is_wider_than_an_unlimited_answer
+  def test_a_bogon_answer_is_wider_than_a_free_answer
     stub_lookups('1.1.1.1' => { body: OK_BODY })
     client = InternetData::Client.new
     served = client.lookup('1.1.1.1')
@@ -336,8 +336,11 @@ class ClientTest < Minitest::Test
 
   CLASS_DETAIL = { 'provider' => 'p', 'provider_name' => 'P', 'confidence' => 'high', 'last_seen' => '2026-11-13' }
                  .freeze
-  # The members Unlimited's answer leaves out, which the spec stopped requiring in 2026.11.26.
+  # The members the free answer leaves out, which the spec stopped requiring in 2026.11.26.
   PLAN_FLAGS = %w[is_bot is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent].freeze
+  # The two objects it leaves out too, which the spec stopped requiring in 2026.11.28.
+  PLAN_OBJECTS = { 'company' => { 'name' => 'M247 LTD Vienna Infrastructure', 'domain' => 'm247.ro' },
+                   'abuse' => { 'email' => 'abuse@m247.ro' } }.freeze
 
   WRONG_TYPED = {
     'a flag of "yes"' => { 'is_tor' => 'yes' },
@@ -360,7 +363,15 @@ class ClientTest < Minitest::Test
     'an ip of 5' => { 'ip' => 5 },
     'an asn type of 1' => { 'asn' => OK_BODY['asn'].merge('type' => 1) },
     'an asn type of null' => { 'asn' => OK_BODY['asn'].merge('type' => nil) },
+    'a company without its name' => { 'company' => PLAN_OBJECTS['company'].except('name') },
+    'a company without its domain' => { 'company' => PLAN_OBJECTS['company'].except('domain') },
+    'a company name of 1' => { 'company' => PLAN_OBJECTS['company'].merge('name' => 1) },
+    'an abuse without its email' => { 'abuse' => PLAN_OBJECTS['abuse'].except('email') },
+    'an abuse email of 1' => { 'abuse' => PLAN_OBJECTS['abuse'].merge('email' => 1) },
   }.merge(
+    PLAN_OBJECTS.keys.to_h { |member| ["#{member} of null", { member => nil }] },
+    PLAN_OBJECTS.keys.to_h { |member| ["#{member} of \"x\"", { member => 'x' }] },
+    PLAN_OBJECTS.keys.to_h { |member| ["#{member} of []", { member => [] }] },
     PLAN_FLAGS.to_h { |flag| ["#{flag} of \"yes\"", { flag => 'yes' }] },
     PLAN_FLAGS.to_h { |flag| ["#{flag} of 0", { flag => 0 }] },
     PLAN_FLAGS.to_h { |flag| ["#{flag} of null", { flag => nil }] },
@@ -542,13 +553,14 @@ class ClientTest < Minitest::Test
     assert_equal({}, client.lookup_domain('example.com').disposable)
   end
 
-  # Unlimited's answer carries none of the eight, nor the network's type: each reads
-  # absent, never false, on a lookup, my_ip and a batch entry alike, and reads as
-  # served where a plan carries it.
+  # The free answer carries none of the eight, the network's type, company or abuse:
+  # each reads absent, never false, on a lookup, my_ip and a batch entry alike, and
+  # reads as served where a plan carries it.
   def test_the_members_a_plan_leaves_out_read_absent_and_read_as_served_where_present
     without = OK_BODY.merge('asn' => OK_BODY['asn'].except('type'))
     served = without.merge(PLAN_FLAGS.each_with_index.to_h { |flag, i| [flag, i.even?] })
                     .merge('asn' => OK_BODY['asn'].merge('type' => 'hosting'))
+                    .merge(PLAN_OBJECTS)
     stub_lookups('1.1.1.1' => { body: without }, '2.2.2.2' => { body: served.merge('ip' => '2.2.2.2') },
                  'myip' => { body: without })
     client = InternetData::Client.new(cache: false)
@@ -566,6 +578,10 @@ class ClientTest < Minitest::Test
         assert_equal false, result.public_send(flag.delete_prefix('is_') + '?'), "#{name}: the predicate"
       end
       refute result.asn.key?('type'), "#{name}: asn type is absent"
+      PLAN_OBJECTS.each_key do |member|
+        assert_nil result.public_send(member), "#{name}: #{member} is absent, not empty"
+        refute result.included?(member), "#{name}: #{member} is not included"
+      end
     end
 
     result = client.lookup('2.2.2.2')
@@ -574,6 +590,10 @@ class ClientTest < Minitest::Test
       assert result.included?(flag), flag
     end
     assert_equal 'hosting', result.asn['type']
+    PLAN_OBJECTS.each do |member, object|
+      assert_equal object, result.public_send(member), member
+      assert result.included?(member), member
+    end
   end
 
   def test_a_batch_entry_of_the_wrong_type_is_that_addresses_error_alone
@@ -912,7 +932,7 @@ class ClientTest < Minitest::Test
       'expires' => nil,
       'allowed_cidrs' => [],
     },
-    'plan' => { 'key' => 'free', 'name' => 'Unlimited', 'tier' => 'free' },
+    'plan' => { 'key' => 'free', 'name' => 'Free', 'tier' => 'free' },
     'usage' => {
       'requests' => 21,
       'quota' => 100,
@@ -946,7 +966,7 @@ class ClientTest < Minitest::Test
 
     assert_equal 'free', ent.plan.key
     assert_equal 'free', ent.plan.tier
-    assert_equal 'Unlimited', ent.plan.name
+    assert_equal 'Free', ent.plan.name
     assert_equal 21, ent.usage.requests
     assert_equal 100, ent.usage.quota
     # Null means NEVER stop, which is not the same as a limit of zero.

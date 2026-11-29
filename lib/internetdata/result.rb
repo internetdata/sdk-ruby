@@ -64,6 +64,8 @@ module InternetData
   # Details and objects are the wire hashes with their original string keys, so
   # `result.vpn['provider']`, and the same holds inside them: a member a plan
   # leaves out of an object, such as `location['city']`, is absent, never empty.
+  # An answer without `company` or `abuse` (the basics carry neither) reads `nil`
+  # from both, and `included?` says false.
   class Result
     include Answer
 
@@ -99,7 +101,7 @@ module InternetData
     end
 
     # Whether the address is a VPN service's server (VPN IP), or nil when your
-    # plan does not include it. Paid plans and the trial.
+    # plan does not include it. Paid plans and a free key's full answers.
     def is_vpn
       @raw['is_vpn']
     end
@@ -131,8 +133,8 @@ module InternetData
     end
 
     # Whether the address is a residential proxy exit in Residential Proxy IP's
-    # 90-day window, or nil when your plan does not include it. Paid plans and
-    # the trial.
+    # 90-day window, or nil when your plan does not include it. Paid plans and a
+    # free key's full answers.
     def is_resproxy
       @raw['is_resproxy']
     end
@@ -143,7 +145,7 @@ module InternetData
     end
 
     # Whether the address is in Datacenter Proxy IP's 90-day window, or nil when
-    # your plan does not include it. Paid plans and the trial.
+    # your plan does not include it. Paid plans and a free key's full answers.
     def is_dcproxy
       @raw['is_dcproxy']
     end
@@ -153,8 +155,8 @@ module InternetData
       @raw['is_dcproxy'] == true
     end
 
-    # Whether the address is in Mobile Proxy IP's 90-day window, or nil when your
-    # plan does not include it. Paid plans and the trial.
+    # Whether the address is in Mobile Proxy IP's 90-day window, or nil when
+    # your plan does not include it. Paid plans and a free key's full answers.
     def is_mobproxy
       @raw['is_mobproxy']
     end
@@ -166,7 +168,7 @@ module InternetData
 
     # Whether a public proxy listens on the address or its traffic left from it
     # (Public Proxy IP), or nil when your plan does not include it. Paid plans
-    # and the trial.
+    # and a free key's full answers.
     def is_pubproxy
       @raw['is_pubproxy']
     end
@@ -177,7 +179,8 @@ module InternetData
     end
 
     # Whether the address is on a hosting or cloud network (Hosting IP), or nil
-    # when your plan does not include it. Paid plans and the trial.
+    # when your plan does not include it. Paid plans and a free key's full
+    # answers.
     def is_hosting
       @raw['is_hosting']
     end
@@ -188,7 +191,7 @@ module InternetData
     end
 
     # Whether the address is on a content delivery network (CDN IP), or nil when
-    # your plan does not include it. Paid plans and the trial.
+    # your plan does not include it. Paid plans and a free key's full answers.
     def is_cdn
       @raw['is_cdn']
     end
@@ -198,10 +201,10 @@ module InternetData
       @raw['is_cdn'] == true
     end
 
-    # Whether an automated client uses the address (Bot IP): a search engine's or
-    # an AI company's crawler, an uptime monitor, an internet scanner or a
+    # Whether an automated client uses the address (Bot IP): a search engine's
+    # or an AI company's crawler, an uptime monitor, an internet scanner or a
     # webhook sender, or nil when your plan does not include it. Paid plans and
-    # the trial; `bot` says whose.
+    # a free key's full answers; `bot` says whose.
     def is_bot
       @raw['is_bot']
     end
@@ -222,8 +225,9 @@ module InternetData
       @raw['is_anycast'] == true
     end
 
-    # Whether the address is in a mobile carrier's address space (Carrier IP), or
-    # nil when your plan does not include it. Paid plans and the trial.
+    # Whether the address is in a mobile carrier's address space (Carrier IP),
+    # or nil when your plan does not include it. Paid plans and a free key's
+    # full answers.
     def is_carrier
       @raw['is_carrier']
     end
@@ -234,7 +238,8 @@ module InternetData
     end
 
     # Whether the address is in a satellite operator's address space (Satellite
-    # IP), or nil when your plan does not include it. Paid plans and the trial.
+    # IP), or nil when your plan does not include it. Paid plans and a free
+    # key's full answers.
     def is_satellite
       @raw['is_satellite']
     end
@@ -245,7 +250,7 @@ module InternetData
     end
 
     # Whether an SSH server answered on the address (SSH IP), or nil when your
-    # plan does not include it. Paid plans and the trial.
+    # plan does not include it. Paid plans and a free key's full answers.
     def is_ssh
       @raw['is_ssh']
     end
@@ -256,7 +261,7 @@ module InternetData
     end
 
     # Whether a mail server answered on the address (SMTP IP), or nil when your
-    # plan does not include it. Paid plans and the trial.
+    # plan does not include it. Paid plans and a free key's full answers.
     def is_smtp
       @raw['is_smtp']
     end
@@ -266,8 +271,9 @@ module InternetData
       @raw['is_smtp'] == true
     end
 
-    # Whether a web server answered on the address on port 80 or 443 (Web IP), or
-    # nil when your plan does not include it. Paid plans and the trial.
+    # Whether a web server answered on the address on port 80 or 443 (Web IP),
+    # or nil when your plan does not include it. Paid plans and a free key's
+    # full answers.
     def is_web
       @raw['is_web']
     end
@@ -278,7 +284,8 @@ module InternetData
     end
 
     # Whether an open DNS resolver answered on the address (DNS Resolver IP), or
-    # nil when your plan does not include it. Paid plans and the trial.
+    # nil when your plan does not include it. Paid plans and a free key's full
+    # answers.
     def is_dns_resolver
       @raw['is_dns_resolver']
     end
@@ -290,7 +297,7 @@ module InternetData
 
     # Whether a BitTorrent client was seen on the address in the last 90 days
     # (BitTorrent IP), or nil when your plan does not include it. Paid plans and
-    # the trial.
+    # a free key's full answers.
     def is_bittorrent
       @raw['is_bittorrent']
     end
@@ -300,7 +307,7 @@ module InternetData
       @raw['is_bittorrent'] == true
     end
 
-    # VPN IP's row for the address. Paid plans and the trial.
+    # VPN IP's row for the address. Paid plans and a free key's full answers.
     def vpn
       @raw['vpn']
     end
@@ -315,32 +322,32 @@ module InternetData
       @raw['relay']
     end
 
-    # Detail for `is_resproxy`. Paid plans and the trial.
+    # Detail for `is_resproxy`. Paid plans and a free key's full answers.
     def resproxy
       @raw['resproxy']
     end
 
-    # Detail for `is_dcproxy`. Paid plans and the trial.
+    # Detail for `is_dcproxy`. Paid plans and a free key's full answers.
     def dcproxy
       @raw['dcproxy']
     end
 
-    # Detail for `is_mobproxy`. Paid plans and the trial.
+    # Detail for `is_mobproxy`. Paid plans and a free key's full answers.
     def mobproxy
       @raw['mobproxy']
     end
 
-    # Detail for `is_pubproxy`. Paid plans and the trial.
+    # Detail for `is_pubproxy`. Paid plans and a free key's full answers.
     def pubproxy
       @raw['pubproxy']
     end
 
-    # Detail for `is_hosting`. Paid plans and the trial.
+    # Detail for `is_hosting`. Paid plans and a free key's full answers.
     def hosting
       @raw['hosting']
     end
 
-    # Detail for `is_cdn`. Paid plans and the trial.
+    # Detail for `is_cdn`. Paid plans and a free key's full answers.
     def cdn
       @raw['cdn']
     end
@@ -348,61 +355,65 @@ module InternetData
     # Detail for `is_bot`: whose bot uses the address (`provider`,
     # `provider_name`), its bots as their user agents name them (`agents`), what
     # they do (`categories`) and whether the operator vouches for the address
-    # (`verified`, `identity`, `verified_by`). Paid plans and the trial.
+    # (`verified`, `identity`, `verified_by`). Paid plans and a free key's full
+    # answers.
     def bot
       @raw['bot']
     end
 
-    # Detail for `is_carrier`. Paid plans and the trial.
+    # Detail for `is_carrier`. Paid plans and a free key's full answers.
     def carrier
       @raw['carrier']
     end
 
-    # Detail for `is_satellite`. Paid plans and the trial.
+    # Detail for `is_satellite`. Paid plans and a free key's full answers.
     def satellite
       @raw['satellite']
     end
 
-    # Detail for `is_ssh`. Paid plans and the trial.
+    # Detail for `is_ssh`. Paid plans and a free key's full answers.
     def ssh
       @raw['ssh']
     end
 
-    # Detail for `is_smtp`. Paid plans and the trial.
+    # Detail for `is_smtp`. Paid plans and a free key's full answers.
     def smtp
       @raw['smtp']
     end
 
-    # Detail for `is_web`: a row per port that answered, lowest first. Paid plans
-    # and the trial.
+    # Detail for `is_web`: a row per port that answered, lowest first. Paid
+    # plans and a free key's full answers.
     def web
       @raw['web']
     end
 
-    # Detail for `is_dns_resolver`. Paid plans and the trial.
+    # Detail for `is_dns_resolver`. Paid plans and a free key's full answers.
     def dns_resolver
       @raw['dns_resolver']
     end
 
-    # Detail for `is_bittorrent`. Paid plans and the trial.
+    # Detail for `is_bittorrent`. Paid plans and a free key's full answers.
     def bittorrent
       @raw['bittorrent']
     end
 
-    # Where the address is, as a wire hash (`result.location['country']`).
-    # Every answer; the city and finer members on paid plans and the trial.
+    # Where the address is, as a wire hash (`result.location['country']`). Every
+    # answer; the city and finer members on paid plans and a free key's full
+    # answers.
     def location
       @raw['location']
     end
 
     # The network announcing the address, from IP ASN, as a wire hash
     # (`result.asn['name']`), with asn 0 where none does. Every answer; the
-    # network's type on paid plans and the trial.
+    # network's type on paid plans and a free key's full answers.
     def asn
       @raw['asn']
     end
 
-    # Who uses the address, from IP Company. Every answer.
+    # Who uses the address, from IP Company, as a wire hash, or nil when your
+    # plan does not include it. Paid plans and a free key's full answers: the
+    # basics carry no company.
     def company
       @raw['company']
     end
@@ -413,47 +424,48 @@ module InternetData
       @raw['hostname']
     end
 
-    # Where to report abuse, from IP Abuse Contact. Every answer; the contact's
-    # name, phone and the rest on paid plans and the trial.
+    # Where to report abuse, from IP Abuse Contact, as a wire hash, or nil when
+    # your plan does not include it. Paid plans and a free key's full answers:
+    # the basics carry no abuse contact.
     def abuse
       @raw['abuse']
     end
 
-    # IP Whois's most specific record covering the address. Paid plans and the
-    # trial.
+    # IP Whois's most specific record covering the address. Paid plans and a
+    # free key's full answers.
     def whois
       @raw['whois']
     end
 
-    # IP RWHOIS's most specific network covering the address. Paid plans and
-    # the trial.
+    # IP RWHOIS's most specific network covering the address. Paid plans and a
+    # free key's full answers.
     def rwhois
       @raw['rwhois']
     end
 
     # How many domains IP Hosted Domains finds on the address, and the 10 most
     # popular, as `{'total' => n, 'domains' => [...]}`: `domains` is `[]` when
-    # none does. Paid plans and the trial.
+    # none does. Paid plans and a free key's full answers.
     def hosted_domains
       @raw['hosted_domains']
     end
 
     # What the API made of the user agent the lookup sent, as a wire hash
     # (`result.user_agent['verdict']`): agent, the agent it names (`Googlebot`,
-    # `Chrome`, `Unknown` where it names none); kind, what kind of client it says
-    # it is (`browser`, `bot`, `ai-bot` and the rest); and verdict, `verified`
-    # where the agent's operator vouches for this address, `spoofed` where it does
-    # not, `unverifiable` for a bot nothing published can confirm, or `not_bot`
-    # for a browser, an app or a script. Present only when the lookup sent an
-    # agent and the answer has every field (a paid plan, or the trial); nil on a
-    # bogon, which is answered locally.
+    # `Chrome`, `Unknown` where it names none); kind, what kind of client it
+    # says it is (`browser`, `bot`, `ai-bot` and the rest); and verdict,
+    # `verified` where the agent's operator vouches for this address, `spoofed`
+    # where it does not, `unverifiable` for a bot nothing published can confirm,
+    # or `not_bot` for a browser, an app or a script. Present only when the
+    # lookup sent an agent and the answer has every field (a paid plan, or a
+    # free key's full answers); nil on a bogon, which is answered locally.
     def user_agent
       @raw['user_agent']
     end
 
     # On answers to a key on the free plan only: false while its organization's
-    # trial of every field lasts, true once the answer has Unlimited's; nil on
-    # any other answer.
+    # lookups of the UTC day answer every field, true once those are used and
+    # the answer has the basics; nil on any other answer.
     def trial_expired
       @raw['trial_expired']
     end
@@ -465,7 +477,7 @@ module InternetData
 
     # On answers to a key on a paid plan only: false while the answer has every
     # field, true once its organization's overage cap is reached and the answer
-    # has Unlimited's, which is not billed; nil on any other answer.
+    # has the basics, which is not billed; nil on any other answer.
     def cap_reached
       @raw['cap_reached']
     end

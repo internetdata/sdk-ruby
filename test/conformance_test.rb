@@ -96,7 +96,7 @@ class ConformanceTest < Minitest::Test
   end
 
   # Absent is "not in your plan" and must never read as false or 0, and that
-  # holds inside a shared object too: Unlimited's location has no city.
+  # holds inside a shared object too: the free answer's location has no city.
   def test_lookup_preserves_absent_versus_false_across_every_plan_shape
     CORPUS['lookup'].each do |c|
       result = corpus_lookup(c)
@@ -413,6 +413,8 @@ class ConformanceTest < Minitest::Test
   def error_calls
     {
       'lookup' => ['/1.1.1.1', ->(client) { client.lookup('1.1.1.1') }],
+      'asn' => ['/asn/15169', ->(client) { client.lookup_asn(15_169) }],
+      'domain' => ['/domain/example.com', ->(client) { client.lookup_domain('example.com') }],
       'database' => ['/api/v2/database/metadata', ->(client) { client.database.metadata('bogon_ip_v1') }],
     }
   end

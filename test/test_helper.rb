@@ -41,10 +41,10 @@ module TestHelper
     CORPUS['errors'].find { |c| c['name'] == name } || raise("no #{name} fixture in the corpus")
   end
 
-  # A served answer for `ip`: the corpus's Unlimited one, every member the spec
+  # A served answer for `ip`: the corpus's free one, every member the spec
   # requires and none it leaves to a plan, with `members` laid over it.
   def self.answer(ip, members = {})
-    CORPUS['lookup'].find { |c| c['name'] == 'unlimited-answer' }.fetch('body').merge('ip' => ip).merge(members)
+    CORPUS['lookup'].find { |c| c['name'] == 'free-answer' }.fetch('body').merge('ip' => ip).merge(members)
   end
 
   def answer(ip, members = {})
