@@ -8,6 +8,12 @@
 # instead of arriving as a red SDK build. What a keyless answer must satisfy:
 # every member the basics hold, each present flag a real boolean, and a paid
 # member ABSENT rather than false or 0.
+#
+# The CI key is on the free plan, and its organization has usually spent the
+# UTC day's lookups with every field. A keyed lookup therefore EITHER answers
+# with `cap_reached` false and every field OR raises `quota_exceeded` whose
+# `result` has `cap_reached` true and the basics: each is asserted by that
+# relation, never by which one a run happens to see.
 
 require_relative '../lib/staging'
 
@@ -38,7 +44,8 @@ class LookupTest < Minitest::Test
       assert_equal PROBE, result.ip, base_url
       assert_equal false, result.is_bogon, "#{base_url}: a served answer is not a bogon"
       BASICS.each { |field| assert result.included?(field), "#{base_url}: the basics hold #{field}" }
-      assert_absent(result, %w[is_vpn is_hosting vpn whois hosted_domains company abuse trial_expired], base_url)
+      assert_absent(result, %w[is_vpn is_hosting vpn whois hosted_domains company abuse cap_reached],
+                    base_url)
       InternetData::Result::FLAGS.each do |flag|
         next unless result.included?(flag)
 
@@ -111,10 +118,33 @@ class LookupTest < Minitest::Test
     keyless_fields = keyless(Staging::BASE_URL).lookup(PROBE).raw.keys
 
     (keyless_fields - keyed.keys).each { |field| flunk "the CI key's answer drops #{field}" }
-    # A free-plan key's first lookups of the day are answered in full, and the rest as
-    # the basics: which half a run sees depends on the day's lookups.
-    if keyed.key?('trial_expired')
-      assert_equal !keyed['trial_expired'], keyed.key?('is_vpn'), 'trial_expired says which answer this is'
+    assert_relation_of_cap_to_fields(keyed_answer, 'a keyed lookup')
+  end
+
+  # A key's lookup is never silently the basics: past the allowance it raises, with
+  # the answer, and the same call without the allowance spent answers in full.
+  def test_a_keyed_lookup_answers_in_full_or_raises_quota_exceeded_with_the_basics
+    skip Staging.skip_reason if Staging.skip_reason
+
+    outcome = keyed_outcome { Staging.client(cache: false).lookup(PROBE) }
+
+    assert_relation_of_cap_to_fields(outcome, 'a keyed lookup')
+    assert_equal PROBE, outcome.ip
+  end
+
+  def test_a_keyed_asn_and_domain_lookup_answer_in_full_or_raise_quota_exceeded_with_the_basics
+    skip Staging.skip_reason if Staging.skip_reason
+    client = Staging.client(cache: false)
+
+    asn = keyed_outcome { client.lookup_asn(ASN) }
+    domain = keyed_outcome { client.lookup_domain(DOMAIN) }
+
+    [[asn, 'an AS', %w[num_ips whois]], [domain, 'a domain', %w[dns]]].each do |answer, name, paid|
+      assert_includes [true, false], answer.cap_reached, "#{name}: a keyed answer carries cap_reached"
+      paid.each do |member|
+        assert_equal answer.cap_reached == false, answer.included?(member),
+                     "#{name}: #{member} is there exactly when the answer is not capped"
+      end
     end
   end
 
@@ -143,13 +173,19 @@ class LookupTest < Minitest::Test
     assert Staging.facts.last.carried_key, 'the key never reached the wire'
   end
 
-  def test_a_free_plan_keys_batch_of_one_is_answered
+  def test_a_free_plan_keys_batch_of_one_is_answered_or_its_entry_is_quota_exceeded
     skip_unless_free_plan
 
     answer = Staging.client(cache: false).lookup_batch([PROBE])[PROBE]
 
-    refute_kind_of InternetData::Error, answer, "a free-plan key's batch of one failed"
-    assert_includes [true, false], answer.trial_expired, 'the answer carries trial_expired'
+    if answer.is_a?(InternetData::Error)
+      assert_equal :quota_exceeded, answer.kind, "a free-plan key's batch of one failed as #{answer.kind}"
+      assert_equal false, answer.retryable?
+      assert_kind_of InternetData::Result, answer.result
+      assert_relation_of_cap_to_fields(answer.result, 'a batch entry')
+    else
+      assert_relation_of_cap_to_fields(answer, 'a batch entry')
+    end
   end
 
   private
@@ -162,12 +198,31 @@ class LookupTest < Minitest::Test
   def keyed_answer
     @keyed_answer ||= begin
       before = Staging.facts.length
-      result = Staging.client.lookup(PROBE)
+      result = keyed_outcome { Staging.client.lookup(PROBE) }
       sent = Staging.facts[before..]
       assert(sent.any? { |fact| fact.origin == Staging::BASE_URL && fact.carried_key },
              'the key never reached the wire')
       result
     end
+  end
+
+  # The answer a keyed call gives: as returned, or the one a `quota_exceeded`
+  # carries. Any other error, and a `quota_exceeded` that carries no answer, fails.
+  def keyed_outcome
+    yield
+  rescue InternetData::Error => e
+    raise unless e.kind == :quota_exceeded && !e.result.nil?
+
+    assert_equal [false, 200], [e.retryable?, e.status], 'a capped answer is a 200 and is never retried'
+    assert_equal true, e.result.cap_reached, 'a quota_exceeded that carries an answer carries a capped one'
+    e.result
+  end
+
+  # A keyed answer carries `cap_reached`, and has every field exactly when it is false.
+  def assert_relation_of_cap_to_fields(result, name)
+    assert_includes [true, false], result.cap_reached, "#{name}: a keyed answer carries cap_reached"
+    assert_equal result.cap_reached == false, result.included?(:is_vpn),
+                 "#{name}: is_vpn is there exactly when the answer is not capped"
   end
 
   def skip_unless_free_plan
