@@ -6,13 +6,13 @@
 # Nothing here pins a field COUNT. A keyed answer is asserted to serve a
 # superset of the keyless one, so a pricing change stays a pricing change
 # instead of arriving as a red SDK build. What a keyless answer must satisfy:
-# every member Unlimited answers, each present flag a real boolean, and a paid
+# every member the basics hold, each present flag a real boolean, and a paid
 # member ABSENT rather than false or 0.
 
 require_relative '../lib/staging'
 
 class LookupTest < Minitest::Test
-  # A stable address with every Unlimited member populated, and the one the
+  # A stable address with every member of the basics populated, and the one the
   # README teaches.
   PROBE = '146.70.116.130'
   # A second public address: a keyless or free-plan batch of one is answered as
@@ -20,10 +20,10 @@ class LookupTest < Minitest::Test
   SECOND = '8.8.8.8'
   ASN = 9009
   DOMAIN = 'example.com'
-  # What Unlimited answers for an address, an AS and a domain.
-  UNLIMITED = %w[ip is_bogon is_tor is_relay location asn company hostname abuse].freeze
-  ASN_UNLIMITED = %w[asn name country registry allocated domain].freeze
-  DOMAIN_UNLIMITED = %w[domain is_registered has_a has_aaaa has_mx has_ns has_cname].freeze
+  # The basics, what a lookup without a key answers for an address, an AS and a domain.
+  BASICS = %w[ip is_bogon is_tor is_relay location asn hostname].freeze
+  ASN_BASICS = %w[asn name country registry allocated domain].freeze
+  DOMAIN_BASICS = %w[domain is_registered has_a has_aaaa has_mx has_ns has_cname].freeze
 
   def setup
     installed = Gem.loaded_specs['internetdata'].version
@@ -31,14 +31,14 @@ class LookupTest < Minitest::Test
       installed < Staging::LOOKUPS_SINCE
   end
 
-  def test_a_keyless_lookup_is_unlimiteds_answer_on_prod_and_staging
+  def test_a_keyless_lookup_is_the_basics_on_prod_and_staging
     [Staging::PROD_URL, Staging::BASE_URL].each do |base_url|
       result = keyless(base_url).lookup(PROBE)
 
       assert_equal PROBE, result.ip, base_url
       assert_equal false, result.is_bogon, "#{base_url}: a served answer is not a bogon"
-      UNLIMITED.each { |field| assert result.included?(field), "#{base_url}: Unlimited answers #{field}" }
-      assert_absent(result, %w[is_vpn is_hosting vpn whois hosted_domains trial_expired], base_url)
+      BASICS.each { |field| assert result.included?(field), "#{base_url}: the basics hold #{field}" }
+      assert_absent(result, %w[is_vpn is_hosting vpn whois hosted_domains company abuse trial_expired], base_url)
       InternetData::Result::FLAGS.each do |flag|
         next unless result.included?(flag)
 
@@ -50,17 +50,17 @@ class LookupTest < Minitest::Test
     end
   end
 
-  def test_a_keyless_asn_and_domain_lookup_is_unlimiteds_answer_on_prod_and_staging
+  def test_a_keyless_asn_and_domain_lookup_is_the_basics_on_prod_and_staging
     [Staging::PROD_URL, Staging::BASE_URL].each do |base_url|
       client = keyless(base_url)
       asn = client.lookup_asn(ASN)
       domain = client.lookup_domain(DOMAIN.upcase)
 
       assert_equal ASN, asn.asn, base_url
-      ASN_UNLIMITED.each { |field| assert asn.included?(field), "#{base_url}: Unlimited answers #{field}" }
+      ASN_BASICS.each { |field| assert asn.included?(field), "#{base_url}: the basics hold #{field}" }
       assert_absent(asn, %w[type num_ips whois prefixes], base_url)
       assert_equal DOMAIN, domain.domain, "#{base_url}: the API answers the domain lowercase"
-      DOMAIN_UNLIMITED.each { |field| assert domain.included?(field), "#{base_url}: Unlimited answers #{field}" }
+      DOMAIN_BASICS.each { |field| assert domain.included?(field), "#{base_url}: the basics hold #{field}" }
       assert_absent(domain, %w[is_disposable dns ip_ranges disposable], base_url)
     end
   end
@@ -111,8 +111,8 @@ class LookupTest < Minitest::Test
     keyless_fields = keyless(Staging::BASE_URL).lookup(PROBE).raw.keys
 
     (keyless_fields - keyed.keys).each { |field| flunk "the CI key's answer drops #{field}" }
-    # A free-plan key's trial is answered in full, and the rest as
-    # Unlimited's: which half a run sees depends on the trial.
+    # A free-plan key's first lookups of the day are answered in full, and the rest as
+    # the basics: which half a run sees depends on the day's lookups.
     if keyed.key?('trial_expired')
       assert_equal !keyed['trial_expired'], keyed.key?('is_vpn'), 'trial_expired says which answer this is'
     end
@@ -178,7 +178,7 @@ class LookupTest < Minitest::Test
 
   def assert_absent(result, fields, where)
     fields.each do |field|
-      assert_nil result.public_send(field), "#{where}: #{field} is not in Unlimited, so it must be absent"
+      assert_nil result.public_send(field), "#{where}: #{field} is not in the basics, so it must be absent"
       refute result.included?(field), "#{where}: #{field} must not be reported as included"
       predicate = "#{field.delete_prefix('is_')}?"
       next unless result.respond_to?(predicate)
