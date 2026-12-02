@@ -65,6 +65,17 @@ class ConformanceTest < Minitest::Test
       answer = answers[ip]
       assert_equal carries, (answer.respond_to?(:ip) ? answer.ip : nil), "#{ip}: and answers it as #{carries}"
       assert_equal [carries], sent, "#{ip}: the batch sent #{carries} alone"
+
+      # Beside its plain form, with no cache to share one answer: the two
+      # spellings are one address, sent once and answered under each.
+      sent.clear
+      both = InternetData::Client.new(retries: 0, cache: false).lookup_batch([ip, carries])
+      assert_equal [ip, carries], both.keys, "#{ip}: a batch beside #{carries} keys both"
+      [ip, carries].each do |asked|
+        one = both[asked]
+        assert_equal carries, (one.respond_to?(:ip) ? one.ip : nil), "#{ip}: #{asked} is answered as #{carries}"
+      end
+      assert_equal [carries], sent, "#{ip}: beside #{carries}, the batch sent it once"
     end
   end
 
