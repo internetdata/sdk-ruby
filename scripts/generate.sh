@@ -55,9 +55,10 @@ SELECT="${SELECT}:OauthMetadata:DeviceAuthorization:TokenResponse:ClientRegistra
 # selected: the client builds those requests itself, and a batch queues them.
 SELECT="${SELECT}:LookupResponse:ClassDetail:ProxyDetail:PubproxyDetail:CarrierDetail:SatelliteDetail"
 SELECT="${SELECT}:SshDetail:SmtpDetail:WebDetail:DnsResolverDetail:BitTorrentDetail:Location:Asn:Company"
-SELECT="${SELECT}:AbuseContact:Whois:Rwhois:HostedDomains:AsnLookupResponse:AsnPrefix:AsnHostedDomains:DomainLookupResponse"
+SELECT="${SELECT}:AbuseContact:Whois:Rwhois:ReverseIp:HostedDomains:AsnLookupResponse:AsnPrefix:ReverseAsn:AsnHostedDomains:DomainLookupResponse"
 SELECT="${SELECT}:DomainDns:DnsAddressRecord:DnsMxRecord:DnsNsRecord:DnsCnameRecord:DomainIpRanges"
-SELECT="${SELECT}:DomainIpRange:DisposableDetail:DomainHost:CohostedDomains:DomainWeb:DomainWebLinks:DomainRedirects"
+SELECT="${SELECT}:DomainIpRange:DisposableDetail:DomainHost:DomainReverseIp:CohostedDomains:DomainReverseNs:DomainReverseMx:DomainCompany"
+SELECT="${SELECT}:DomainWeb:DomainWebLinks:DomainRedirects"
 SELECT="${SELECT}:DomainBacklinks:BatchLookupError:BotDetail:UserAgentVerdict"
 SELECT="${SELECT}:Entitlement:EntitlementApikey:EntitlementPlan:EntitlementUsage"
 SELECT="${SELECT},supportingFiles,apiTests=false,modelTests=false,apiDocs=false,modelDocs=false"

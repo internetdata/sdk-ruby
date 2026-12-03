@@ -443,9 +443,17 @@ module InternetData
       @raw['rwhois']
     end
 
-    # How many domains IP Hosted Domains finds on the address, and the 10 most
+    # How many domains Reverse IP finds on the address, and the 10 most
     # popular, as `{'total' => n, 'domains' => [...]}`: `domains` is `[]` when
     # none does. Paid plans and a free key's full answers.
+    def reverse_ip
+      @raw['reverse_ip']
+    end
+
+    # The same answer as {#reverse_ip}, which replaces it; served beside it
+    # until a later major.
+    #
+    # @deprecated Use {#reverse_ip}.
     def hosted_domains
       @raw['hosted_domains']
     end

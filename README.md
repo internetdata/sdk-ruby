@@ -38,7 +38,7 @@ result.is_tor               # => false
 
 ### With an API key
 
-A paid plan answers every field: the VPN, proxy, hosting and CDN flags as well, the detail behind each flag, and an address's city, Whois, RWHOIS and hosted domains. A free key answers every field on its organization's first lookups each UTC day, then a lookup raises `quota_exceeded` ([below](#when-the-allowance-is-used-up)). Create a key in the [console](https://app.internetdata.io), then pass it in:
+A paid plan answers every field: the VPN, proxy, hosting and CDN flags as well, the detail behind each flag, and an address's city, Whois, RWHOIS and reverse IP domains. A free key answers every field on its organization's first lookups each UTC day, then a lookup raises `quota_exceeded` ([below](#when-the-allowance-is-used-up)). Create a key in the [console](https://app.internetdata.io), then pass it in:
 
 ```ruby
 client = InternetData::Client.new(api_key: ENV['INTERNETDATA_API_KEY'])
@@ -335,7 +335,7 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-The basics leave out the VPN, proxy, hosting, CDN, bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and their detail (`bot` names the bot behind `is_bot`), the network's type, an address's company and its abuse contact, an address's city and the rest of its paid location, its Whois, RWHOIS and hosted domains, and the paid members inside each shared object, such as `location['city']`. Every answer to a key carries `cap_reached`: false while the answer has every field, true once the organization's lookups with every field are used up, and then the call raises (above). A field is present when your plan includes it and `nil` when it does not, the flags, the network's type, `company` and `abuse` included, never `false`, `""` or `{}`. `nil` means "not in your plan"; `false` means "we checked, and no".
+The basics leave out the VPN, proxy, hosting, CDN, bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and their detail (`bot` names the bot behind `is_bot`), the network's type, an address's company and its abuse contact, an address's city and the rest of its paid location, its Whois, RWHOIS and reverse IP domains (`reverse_ip`; `hosted_domains` is its deprecated twin, served beside it until a later major), and the paid members inside each shared object, such as `location['city']`. Every answer to a key carries `cap_reached`: false while the answer has every field, true once the organization's lookups with every field are used up, and then the call raises (above). A field is present when your plan includes it and `nil` when it does not, the flags, the network's type, `company` and `abuse` included, never `false`, `""` or `{}`. `nil` means "not in your plan"; `false` means "we checked, and no".
 
 ```ruby
 result.vpn?                   # false when absent, for when you only want the flag

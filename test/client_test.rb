@@ -360,6 +360,10 @@ class ClientTest < Minitest::Test
     'a location without its country' => { 'location' => OK_BODY['location'].except('country') },
     'a latitude of "1"' => { 'location' => OK_BODY['location'].merge('latitude' => '1') },
     'a hosted_domains total of "3"' => { 'hosted_domains' => { 'total' => '3' } },
+    'a reverse_ip total of "3"' => { 'reverse_ip' => { 'total' => '3' } },
+    'a reverse_ip without total' => { 'reverse_ip' => { 'domains' => [] } },
+    'reverse_ip domains of [1]' => { 'reverse_ip' => { 'total' => 1, 'domains' => [1] } },
+    'a reverse_ip of []' => { 'reverse_ip' => [] },
     'an ip of 5' => { 'ip' => 5 },
     'an asn type of 1' => { 'asn' => OK_BODY['asn'].merge('type' => 1) },
     'an asn type of null' => { 'asn' => OK_BODY['asn'].merge('type' => nil) },
@@ -391,6 +395,8 @@ class ClientTest < Minitest::Test
     'upstreams of ["174"]' => { 'upstreams' => ['174'] },
     'downstreams of [null]' => { 'downstreams' => [nil] },
     'hosted_domains without total' => { 'hosted_domains' => { 'domains' => [] } },
+    'reverse_asn without total' => { 'reverse_asn' => { 'domains' => [] } },
+    'a reverse_asn total of "3"' => { 'reverse_asn' => { 'total' => '3', 'domains' => [] } },
   }.freeze
 
   DOMAIN_WRONG_TYPED = {
@@ -407,6 +413,19 @@ class ClientTest < Minitest::Test
     'hosting of [null]' => { 'hosting' => [nil] },
     'a cohosted total of "3"' => { 'cohosted_domains' => { 'ip' => '192.0.2.10', 'total' => '3', 'domains' => [] } },
     'cohosted domains of null' => { 'cohosted_domains' => { 'ip' => '192.0.2.10', 'total' => 3, 'domains' => nil } },
+    'a reverse_ip total of "3"' => { 'reverse_ip' => { 'ip' => '192.0.2.10', 'total' => '3', 'domains' => [] } },
+    'a reverse_ip without its ip' => { 'reverse_ip' => { 'total' => 3, 'domains' => [] } },
+    'reverse_ip domains of null' => { 'reverse_ip' => { 'ip' => '192.0.2.10', 'total' => 3, 'domains' => nil } },
+    'reverse_ns without domains' => { 'reverse_ns' => { 'total' => 0 } },
+    'a reverse_ns total of "0"' => { 'reverse_ns' => { 'total' => '0', 'domains' => [] } },
+    'reverse_mx without total' => { 'reverse_mx' => { 'domains' => [] } },
+    'reverse_mx domains of [1]' => { 'reverse_mx' => { 'total' => 1, 'domains' => [1] } },
+    'a company name of 1' => {
+      'company' => { 'name' => 1, 'domain' => 'example.com', 'type' => 'business', 'country' => 'US' },
+    },
+    'a company without its country' => {
+      'company' => { 'name' => 'Example Corp', 'domain' => 'example.com', 'type' => 'business' },
+    },
     'a web without links' => {
       'web' => { 'url' => 'https://example.com/', 'title' => '', 'description' => '', 'last_seen' => '2026-11-18' },
     },

@@ -101,6 +101,7 @@ class ConformanceTest < Minitest::Test
         assert_equal shape[object], result.public_send(object), object
       end
       assert_equal shape['hostname'], result.hostname
+      assert_equal shape['hostedDomains'], result.reverse_ip
       assert_equal shape['hostedDomains'], result.hosted_domains
     end
     assert_empty calls, 'a bogon must not reach the network'

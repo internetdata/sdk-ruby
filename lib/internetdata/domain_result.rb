@@ -7,9 +7,10 @@ module InternetData
   # reads as `nil`, never as false: the basics are whether the domain is
   # registered and which record types it has, and paid plans and a free key's
   # full answers add the records themselves, the network announcing each
-  # address, the other domains on its first IPv4 address, its organization's IP
-  # ranges, Disposable Domain, its home page and the domains redirecting or
-  # linking to it. Each flag has the three readers {Result}'s have:
+  # address, the other domains on its first IPv4 address, the domains naming it
+  # their nameserver or mail server, its company, its organization's IP ranges,
+  # Disposable Domain, its home page and the domains redirecting or linking to
+  # it. Each flag has the three readers {Result}'s have:
   # `is_disposable`, `disposable?` and `included?(:is_disposable)`.
   class DomainResult
     include Answer
@@ -103,9 +104,17 @@ module InternetData
       @raw['hosting']
     end
 
-    # From IP Hosted Domains, as a wire hash: the other registered domains on
-    # its first IPv4 address (`ip`), how many (`total`) and up to 10, the most
-    # popular first (`domains`). Paid plans and a free key's full answers.
+    # From Reverse IP, as a wire hash: the other registered domains on its first
+    # IPv4 address (`ip`), how many (`total`) and up to 10, the most popular
+    # first (`domains`). Paid plans and a free key's full answers.
+    def reverse_ip
+      @raw['reverse_ip']
+    end
+
+    # The same answer as {#reverse_ip}, which replaces it; served beside it
+    # until a later major.
+    #
+    # @deprecated Use {#reverse_ip}.
     def cohosted_domains
       @raw['cohosted_domains']
     end
@@ -141,6 +150,27 @@ module InternetData
     # plans and a free key's full answers.
     def backlinks
       @raw['backlinks']
+    end
+
+    # From Reverse NS, as a wire hash: the registered domains using it as their
+    # nameserver, how many (`total`) and up to 10, the most popular first
+    # (`domains`). Paid plans and a free key's full answers.
+    def reverse_ns
+      @raw['reverse_ns']
+    end
+
+    # From Reverse MX, as a wire hash: the registered domains using it as their
+    # mail server, how many (`total`) and up to 10, the most popular first
+    # (`domains`). Paid plans and a free key's full answers.
+    def reverse_mx
+      @raw['reverse_mx']
+    end
+
+    # The company IP Company names by the domain, else by its registrable
+    # domain, as a wire hash: `name`, `domain`, `type` and `country`, each `''`
+    # where it names none. Paid plans and a free key's full answers.
+    def company
+      @raw['company']
     end
 
     # On every answer to a key: false while the answer has every field, true

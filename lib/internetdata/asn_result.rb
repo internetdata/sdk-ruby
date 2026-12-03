@@ -8,7 +8,7 @@ module InternetData
   # registration (`asn`, `name`, `country`, `registry`, `allocated`, `domain`),
   # and paid plans and a free key's full answers add the rest. `whois` and
   # `prefixes` are the wire values with their original string keys, as are
-  # `hosted_domains` and the neighbor lists.
+  # `reverse_asn` and the neighbor lists.
   class AsnResult
     include Answer
 
@@ -147,8 +147,16 @@ module InternetData
     end
 
     # How many registered domains it hosts (`total`) and the 10 most popular
-    # (`domains`), with the wire's string keys. Paid plans and a free key's full
-    # answers.
+    # (`domains`), from Reverse ASN, with the wire's string keys. Paid plans and
+    # a free key's full answers.
+    def reverse_asn
+      @raw['reverse_asn']
+    end
+
+    # The same answer as {#reverse_asn}, which replaces it; served beside it
+    # until a later major.
+    #
+    # @deprecated Use {#reverse_asn}.
     def hosted_domains
       @raw['hosted_domains']
     end

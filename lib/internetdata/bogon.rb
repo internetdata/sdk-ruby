@@ -10,7 +10,8 @@ module InternetData
     # answers each with every member its model has, empty.
     OBJECTS = {
       'location' => 'Location', 'asn' => 'Asn', 'company' => 'Company', 'abuse' => 'AbuseContact',
-      'whois' => 'Whois', 'rwhois' => 'Rwhois', 'hosted_domains' => 'HostedDomains'
+      'whois' => 'Whois', 'rwhois' => 'Rwhois', 'reverse_ip' => 'ReverseIp',
+      'hosted_domains' => 'HostedDomains'
     }.freeze
 
     # A member's empty value, by the type the spec gives it.
