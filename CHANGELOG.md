@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.2 are described by their release commits.
 
+## 3.1.0 - 2026-12-03
+
+### Features
+
+- Add reverse_ip, reverse_asn, reverse_ns, reverse_mx and a domain's company; deprecate hosted_domains and cohosted_domains ([`55a1a46`](https://github.com/internetdata/sdk-ruby/commit/55a1a4656ca0c7a0e69026f50a7ed9adbf8403c2))
+
 ## 3.0.0 - 2026-11-29
 
 ### Breaking changes
