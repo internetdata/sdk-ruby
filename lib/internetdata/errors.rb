@@ -9,13 +9,13 @@ module InternetData
   # `:rate_limited` and `:quota_exceeded` both arrive as HTTP 429 and are NOT the
   # same thing. A rate limit is the API protecting itself and carries
   # `Retry-After`; retrying works. A spent quota carries no such header and
-  # retrying will not help until the window rolls over or the limit is raised.
-  # The header is the only thing that distinguishes them.
+  # retrying will not help until the quota resets or the organization turns on
+  # overage or raises its overage cap. The header is the only thing that
+  # distinguishes them.
   #
-  # A third `:quota_exceeded` is an answer rather than a failure: a 200 whose
-  # `cap_reached` is true, carrying the basics because the organization's lookups
-  # with every field are used up (a free key's for the UTC day, a paid key's quota
-  # or overage cap). {Error#result} holds that answer; its `status` is 200.
+  # A second `:quota_exceeded` is an answer rather than a failure: a 200 whose
+  # `cap_reached` is true (none is today). {Error#result} holds that answer; its
+  # `status` is 200.
   class Error < StandardError
     KINDS = %i[
       bad_request unauthorized forbidden rate_limited quota_exceeded server_error network
@@ -32,7 +32,7 @@ module InternetData
 
     # The answer a `:quota_exceeded` that carries one holds, a {Result},
     # {AsnResult} or {DomainResult} as the call returns, so a rescue still has
-    # the basics. nil on every other error.
+    # the answer. nil on every other error.
     attr_reader :result
 
     # What a capped answer says, whatever the plan and whatever the figure.
@@ -73,7 +73,7 @@ module InternetData
     # What a response with this status is, whatever its body says.
     def self.kind_for(status, headers)
       case status
-      # Present means transient, absent means an allowance is spent. Nothing
+      # Present means transient, absent means a quota is spent. Nothing
       # else in the response separates the two.
       when 429 then parse_retry_after(header(headers, 'retry-after')).nil? ? :quota_exceeded : :rate_limited
       when 400 then :bad_request
@@ -97,7 +97,7 @@ module InternetData
 
     # A per-entry failure inside a successful batch: the status the single lookup
     # would have answered, and its message, with no headers at all - so a 429
-    # here is a spent allowance, which is the only kind the API puts in an entry.
+    # here is a spent quota, which is the only kind the API puts in an entry.
     def self.from_entry(status, message)
       from_status(status.to_i, {}, nil, message: message.to_s)
     end

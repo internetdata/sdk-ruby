@@ -23,12 +23,12 @@ Requires Ruby 3.3 or newer, and libcurl at runtime, which the `curl` package bri
 
 ## Usage
 
-**No API key needed to try it.** A lookup without one answers the basics: an address's location, network and reverse DNS, and its Tor, relay and anycast flags. The address's company and its abuse contact are not in the basics: they come with a free key's full answers or a paid plan. A free key answers every field on its organization's first lookups each UTC day, then a lookup raises `quota_exceeded` with the basics ([below](#when-the-allowance-is-used-up)).
+**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup raises `quota_exceeded` until the quota resets ([below](#a-spent-quota)). The Data plan answers every field, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
 
 ```ruby
 require 'internetdata'
 
-client = InternetData::Client.new
+client = InternetData::Client.new(api_key: ENV['INTERNETDATA_API_KEY'])
 
 result = client.lookup('146.70.116.130')
 result.location['country']  # => "AT"
@@ -36,22 +36,20 @@ result.asn['name']          # => "M247 Europe SRL"
 result.is_tor               # => false
 ```
 
-### With an API key
+### On a paid plan
 
-A paid plan answers every field: the VPN, proxy, hosting and CDN flags as well, the detail behind each flag, and an address's city, Whois, RWHOIS and reverse IP domains. A free key answers every field on its organization's first lookups each UTC day, then a lookup raises `quota_exceeded` ([below](#when-the-allowance-is-used-up)). Create a key in the [console](https://app.internetdata.io), then pass it in:
+A paid plan answers every field: the VPN, proxy, hosting and CDN flags as well, the detail behind each flag, and an address's city, Whois, RWHOIS and reverse IP domains. The same call then carries them:
 
 ```ruby
-client = InternetData::Client.new(api_key: ENV['INTERNETDATA_API_KEY'])
-
 result = client.lookup('146.70.116.130')
 result.is_vpn                # => true, on a paid plan
 result.vpn['provider_name']  # => "Mullvad", on a paid plan
 result.location['city']      # => "Vienna", on a paid plan
 ```
 
-### When the allowance is used up
+### A spent quota
 
-A key answers every field until its organization's lookups with every field are used up: a free key's for the UTC day, a paid key's quota and then its overage cap. Past that the API keeps answering, with the basics and `cap_reached: true`, so an app reading the answer would run on without the fields it was built on and nobody would notice. From 3.0.0 that lookup raises instead: an `InternetData::Error` of kind `:quota_exceeded`, status 200, never retried, carrying the answer as `result`. No client option turns it off, and catching it is how you carry on:
+The API answers a spent quota with a `429`, raised as an `InternetData::Error` of kind `:quota_exceeded` and never retried. An answer that carries `cap_reached` true (none does today) raises the same kind, with status 200 and the answer as `result`, so an integration never runs on without the fields it was built on. No client option turns it off, and catching it is how you carry on:
 
 ```ruby
 begin
@@ -59,11 +57,11 @@ begin
 rescue InternetData::Error => e
   raise unless e.kind == :quota_exceeded && e.result
 
-  result = e.result  # the basics, with cap_reached true
+  result = e.result  # the answer that carried cap_reached
 end
 ```
 
-`lookup`, `my_ip` with a key, `lookup_asn` and `lookup_domain` raise it, and so does an answer from the cache. A batch entry that is capped carries it as its value, as a failing address does, and the batch still returns. A private address and an answer to no key never raise: neither carries the flag, and a day of keyless lookups spent is a `:quota_exceeded` with status 429 and no `result`. A capped answer is cached for at most a minute, and each hit raises again.
+`lookup`, `my_ip`, `lookup_asn` and `lookup_domain` raise it, and so does an answer from the cache. A batch entry past the organization's quota carries `:quota_exceeded` as its value, as a failing address does, and the batch still returns. A private address never raises. An answer that carries `cap_reached` true is cached for at most a minute, and each hit raises again.
 
 ### AS and domain lookups
 
@@ -86,7 +84,7 @@ result = client.my_ip
 result.ip   # => the address we saw this call come from
 ```
 
-Same answer `lookup` would give for that address, and the same cost against your allowance. It is deliberately not cached: which address you are is the whole question, and a machine that moves between networks would otherwise be told where it used to be.
+Same answer `lookup` would give for that address, and the same cost against your quota. It is deliberately not cached: which address you are is the whole question, and a machine that moves between networks would otherwise be told where it used to be.
 
 ### Your plan and usage
 
@@ -95,16 +93,16 @@ acct = client.my_entitlement
 acct.plan.key          # => "data_4"
 acct.plan.name         # => "Data", the name to show
 acct.usage.requests    # => 580
-acct.usage.window_end  # => when the allowance resets
+acct.usage.window_end  # => when the quota resets
 ```
 
-Usage counts against the anniversary of your subscription on a paid plan, not the calendar month and not the billing period, and against the UTC day on the free plan; it is the same number a lookup is gated on. `hard_limit` is `nil` on an uncapped plan, which is not the same as zero.
+Usage counts against your organization's quota, from `window_start` to `window_end`: the same number a lookup is gated on. `hard_limit` is where answers stop (on the free plan, the quota); `nil` means never, the normal state of a paid plan with no overage cap, which is not the same as zero.
 
 Show `plan.name` and compare against `plan.key`: a plan's name can change, and its key never does. A value the API adds later to a plan's `tier`, a database's `standing` or `license_type`, a format or a download's `outcome` comes back as the string it served (from 2.20.0), so check for the values you know rather than assuming the list is complete.
 
 ### Is that crawler who it says it is?
 
-Pass the `User-Agent` of the request you are deciding on, and with every field (a paid plan, or a free key's full answers) the answer says whose agent it names and whether this address bears that out:
+Pass the `User-Agent` of the request you are deciding on, and on a paid plan the answer says whose agent it names and whether this address bears that out:
 
 ```ruby
 result = client.lookup('66.249.66.1', user_agent: request.user_agent)
@@ -113,7 +111,7 @@ result.user_agent  # => {"agent"=>"Googlebot", "kind"=>"bot", "verdict"=>"verifi
 results = client.lookup_batch(ips, user_agents: { '66.249.66.1' => request.user_agent })
 ```
 
-`verdict` is `verified` where the agent's operator vouches for the address, `spoofed` where it does not, `unverifiable` for a bot nothing published can confirm, and `not_bot` for a browser, an app or a script. `my_ip` takes `user_agent:` too. A batch's `user_agents` is keyed by each address as you list it, and an address with no agent, or an empty one, is looked up plainly. An answer with an agent is cached apart from the address's plain answer and from another agent's. The basics, a private address's answer and a lookup that sent none carry no `user_agent` (`nil`).
+`verdict` is `verified` where the agent's operator vouches for the address, `spoofed` where it does not, `unverifiable` for a bot nothing published can confirm, and `not_bot` for a browser, an app or a script. `my_ip` takes `user_agent:` too. A batch's `user_agents` is keyed by each address as you list it, and an address with no agent, or an empty one, is looked up plainly. An answer with an agent is cached apart from the address's plain answer and from another agent's. A free key's answer, a private address's answer and a lookup that sent none carry no `user_agent` (`nil`).
 
 ### Batch lookup
 
@@ -131,7 +129,7 @@ results.each do |ip, result|
 end
 ```
 
-Results are keyed by address, in the order you first listed each one, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own. An address whose answer is capped carries `:quota_exceeded`, and its `result` is that answer.
+Results are keyed by address, in the order you first listed each one, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own. An address past the organization's quota carries `:quota_exceeded` as its value.
 
 How many chunks are in flight at once, how many times a failed chunk is retried, and how long each chunk's request may take are configurable per call:
 
@@ -144,19 +142,19 @@ results = client.lookup_batch(many_ips, concurrency: 4, retries: 4, timeout: 5)
 Address lookups are cached by default, so repeat lookups of the same address are free:
 
 ```ruby
-client = InternetData::Client.new
+client = InternetData::Client.new(api_key: ENV['INTERNETDATA_API_KEY'])
 
 result = client.lookup('146.70.116.130')   # API request
 result2 = client.lookup('146.70.116.130')  # no API request, result was cached
 ```
 
-A capped answer is held for a minute at most, or your TTL when that is shorter, and each lookup of it raises `:quota_exceeded` again without a request.
+An answer that carries `cap_reached` true (none does today) is held for a minute at most, or your TTL when that is shorter, and each lookup of it raises `:quota_exceeded` again without a request.
 
 You can change the default cache variables (max size, TTL in seconds) on initialization, or even disable it:
 
 ```ruby
-client = InternetData::Client.new(cache_max_size: 50_000, cache_ttl: 6 * 60 * 60)
-client_no_cache = InternetData::Client.new(cache: false)
+client = InternetData::Client.new(api_key: key, cache_max_size: 50_000, cache_ttl: 6 * 60 * 60)
+client_no_cache = InternetData::Client.new(api_key: key, cache: false)
 ```
 
 ### Private and reserved addresses
@@ -262,7 +260,7 @@ end
 ### Timeouts and retries
 
 ```ruby
-client = InternetData::Client.new(timeout: 10, retries: 4)
+client = InternetData::Client.new(api_key: key, timeout: 10, retries: 4)
 
 result = client.lookup('146.70.116.130', timeout: 2, retries: 0)
 catalog = client.database.list(timeout: 5)
@@ -286,14 +284,14 @@ end
 
 `kind` is one of `:bad_request`, `:unauthorized`, `:forbidden`, `:rate_limited`, `:quota_exceeded`, `:server_error` or `:network`. A lookup's `message` is the API's own words; a database call's refusal also carries `rc`, the API's result code, such as `NOT_LICENSED` or `LICENSE_EXPIRED`.
 
-Note that `:rate_limited` and `:quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a 429 without `Retry-After` is `:quota_exceeded`, which the library never retries. The API sends one when a source address's lookups without a key are used up for the day, and a free key answers past it; something in between, such as a proxy, may send one too. A paid key past its overage cap gets `cap_reached` instead. It waits the `Retry-After` the API sent, or its own backoff from 250 ms when that's past about 24.8 days.
+Note that `:rate_limited` and `:quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a 429 without `Retry-After` is `:quota_exceeded`: the organization's quota is spent (or a paid key's overage cap is reached), and it lasts until the quota resets, so the library never retries it. Something in between, such as a proxy, may send one too. A `:rate_limited` call waits the `Retry-After` the API sent, or its own backoff from 250 ms when that's past about 24.8 days.
 
 ### Sign in with OAuth (device flow)
 
 A program running on a person's own machine can let them sign in with their browser and pick one of their API keys, instead of asking them to paste one.
 
 ```ruby
-client = InternetData::Client.new
+# client is the InternetData::Client built under Usage.
 device = client.oauth.device_authorization('your-client-id', scope: 'account.read apikeys.read apikeys.reveal')
 puts "Open #{device.verification_uri} and enter #{device.user_code}"
 
@@ -310,7 +308,7 @@ keyed = InternetData::Client.new(api_key: token.apikey)
 An app that can take a browser redirect signs the person in there instead, with a PKCE pair made for that one sign-in:
 
 ```ruby
-client = InternetData::Client.new
+# client is the InternetData::Client built under Usage.
 redirect_uri = 'http://127.0.0.1:8765/callback'
 pkce = client.oauth.create_pkce
 
@@ -327,7 +325,7 @@ Check that `state` came back as you sent it before you exchange `code`, which wo
 An app with no client ID, and no client metadata document to use as one, registers itself, then signs in with the `client_id` it gets back as the client ID for `authorization_url` and `exchange_authorization_code`:
 
 ```ruby
-client = InternetData::Client.new
+# client is the InternetData::Client built under Usage.
 registration = client.oauth.register(['http://127.0.0.1:8765/callback'], client_name: 'Your App')
 ```
 
@@ -335,14 +333,14 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-The basics leave out the VPN, proxy, hosting, CDN, bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and their detail (`bot` names the bot behind `is_bot`), the network's type, an address's company and its abuse contact, an address's city and the rest of its paid location, its Whois, RWHOIS and reverse IP domains (`reverse_ip`; `hosted_domains` is its deprecated twin, served beside it until a later major), and the paid members inside each shared object, such as `location['city']`. Every answer to a key carries `cap_reached`: false while the answer has every field, true once the organization's lookups with every field are used up, and then the call raises (above). A field is present when your plan includes it and `nil` when it does not, the flags, the network's type, `company` and `abuse` included, never `false`, `""` or `{}`. `nil` means "not in your plan"; `false` means "we checked, and no".
+The free plan's answer leaves out the VPN, proxy, hosting, CDN, bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and their detail (`bot` names the bot behind `is_bot`), the network's type, an address's company and its abuse contact, an address's city and the rest of its paid location, its Whois, RWHOIS and reverse IP domains (`reverse_ip`; `hosted_domains` is its deprecated twin, served beside it until a later major), and the paid members inside each shared object, such as `location['city']`. Every answer carries `cap_reached`, `false` today, and a true one would raise (above). A field is present when your plan includes it and `nil` when it does not, the flags, the network's type, `company` and `abuse` included, never `false`, `""` or `{}`. `nil` means "not in your plan"; `false` means "we checked, and no".
 
 ```ruby
 result.vpn?                   # false when absent, for when you only want the flag
-result.included?(:is_vpn)     # false on the basics: not in your plan
-result.company                # nil on the basics, and so is result.abuse
-result.location.key?('city')  # false on the basics
-result.cap_reached            # false on an answer with every field, nil without a key
+result.included?(:is_vpn)     # false on the free plan: not in your plan
+result.company                # nil on the free plan, and so is result.abuse
+result.location.key?('city')  # false on the free plan
+result.cap_reached            # false on every answer
 ```
 
 ## Other Libraries

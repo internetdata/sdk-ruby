@@ -95,15 +95,14 @@ module InternetData
       #   only be `not_bot`. One address is looked up with at most
       #   {MAX_AGENTS_PER_ADDRESS} crawler agents an hour: past those, the lookup
       #   sends none, and the request passes as a crawler only where the answer's
-      #   `bot.verified` is true. A keyless client, or a free key past its full
-      #   answers for the day, never gets a verdict, so nothing is let through
-      #   there, and that is warned of once under `on_missing_field`.
+      #   `bot.verified` is true. A free key never gets a verdict, so nothing is
+      #   let through there, and that is warned of once under `on_missing_field`.
       # @option options [Boolean] :fail_closed (false) refuse a request whose
       #   lookup failed, a capped answer included, rather than let it through.
       # @option options [#call] :on_error receives the message of an error the
-      #   middleware logs: a lookup that raised `quota_exceeded` with its answer,
-      #   because the organization's lookups with every field are used up, at most
-      #   once a minute per middleware however many requests fail that way. The
+      #   middleware logs: a lookup that raised `quota_exceeded` with its answer
+      #   (none does today), at most once a minute per middleware however many
+      #   requests fail that way. The
       #   request fails open with nothing attached, or is refused under
       #   `fail_closed`. Written to stderr when none is given.
       def initialize(default_ip_selector, user_agent_of = DEFAULT_USER_AGENT, **options)
@@ -138,7 +137,7 @@ module InternetData
       #
       # A failed LOOKUP is not raised: it lands on `Lookup#error` and the
       # request is let through. A capped answer is a failed lookup, `quota_exceeded`
-      # with the basics as `error.result`: nothing is attached, and it is logged.
+      # with the answer as `error.result`: nothing is attached, and it is logged.
       # What CAN raise is a misconfiguration - a condition naming a member the plan
       # does not serve, with `on_missing_field: :raise`.
       def evaluate(request)
@@ -171,16 +170,16 @@ module InternetData
 
       private
 
-      # A capped answer raised `quota_exceeded` with its basics: every lookup now
-      # fails until the allowance is raised or its window ends, so it is an error
-      # worth a line, once a minute and never one per request.
+      # A capped answer raised `quota_exceeded` with its answer: every lookup now
+      # fails until the quota resets, so it is an error worth a line, once a minute
+      # and never one per request.
       def log_capped(error)
         return unless error.kind == :quota_exceeded && !error.result.nil?
         return unless @capped_log.pass?
 
         message = "lookups fail with quota_exceeded: #{error.message}. Requests " \
-                  "#{@fail_closed ? 'are refused' : 'pass with no answer attached'} until the allowance " \
-                  'is raised or its window ends.'
+                  "#{@fail_closed ? 'are refused' : 'pass with no answer attached'} until the quota " \
+                  'resets.'
         @on_error ? @on_error.call(message) : Kernel.warn("[internetdata] error: #{message}")
       end
 
@@ -248,14 +247,13 @@ module InternetData
       end
 
       # An agent went with the lookup and the served answer carries no verdict:
-      # a keyless client, or a free key past its full answers for the day, is
-      # never answered one, so allow_bots lets no crawler through.
+      # a free key is never answered one, so allow_bots lets no crawler through.
       def report_unanswered_agent(result)
         return if @on_missing_field == :ignore || result.included?(:user_agent)
 
         report('allow_bots sends the request\'s User-Agent, but the answer carries no user_agent ' \
                'verdict, which your plan does not include, so no crawler is let through. A key on ' \
-               'a paid plan, or a free key within its full answers, is answered one.')
+               'a paid plan is answered one.')
       end
 
       def report(message)

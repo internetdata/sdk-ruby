@@ -59,6 +59,7 @@ module InternetData
     # a keyless client would send `Authorization: Bearer ` - an empty credential,
     # which the API answers 401 to rather than treating as no credential at all.
     # That is also exactly what an unset `${{ secrets.X }}` interpolates to.
+
     class Config < Configuration
       def initialize(api_key: nil, base_url: DEFAULT_BASE_URL, timeout: DEFAULT_TIMEOUT)
         super()

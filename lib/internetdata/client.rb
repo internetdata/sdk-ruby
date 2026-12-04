@@ -20,17 +20,14 @@ module InternetData
   class Client
     # The licensed database downloads, for keys that carry the `db.download` scope.
     attr_reader :database
-    # Signing a person in with OAuth, which needs no API key at all.
+    # Signing a person in with OAuth, which sends no API key.
     attr_reader :oauth
 
-    # @param api_key [String, nil] without one a lookup answers the basics: an
-    #   address's location, network, reverse DNS and its Tor, relay and anycast
-    #   flags, an AS's registration and a domain's. A free key answers every
-    #   field on its organization's first lookups each UTC day, then raises
-    #   `:quota_exceeded` carrying the basics as {Error#result}, as a paid key
-    #   past its quota or overage cap does. A batch needs a key on a paid plan,
-    #   and the databases a key carrying the `db.download` scope. It is trimmed,
-    #   and a key of blanks alone is no key.
+    # @param api_key [String, nil] your API key: create a free one in the console.
+    #   A lookup past the organization's quota, or a paid key's overage cap,
+    #   raises `:quota_exceeded`. A batch needs a key on a paid plan, and the
+    #   databases a key carrying the `db.download` scope. It is trimmed, and a
+    #   key of blanks alone is no key.
     # @param base_url [String] the API; {#oauth} signs in at its apex, `api.`
     #   dropped and `api-<env>.` becoming `<env>.`, and at any other URL as given.
     # @param cache [Boolean] pass false to disable caching.
@@ -88,17 +85,17 @@ module InternetData
     # A bogon is answered locally and never reaches the network. Everything else
     # is served, then cached for this instance.
     #
-    # An answer with `cap_reached` true, the basics alone because the
-    # organization's lookups with every field are used up, is raised as
-    # `:quota_exceeded`, status 200, never retried, fresh or from the cache (which
-    # holds it a minute at most). Catch it to carry on: {Error#result} is the
-    # answer, with the basics. No option turns the raise off.
+    # A spent quota is a `429`, raised as `:quota_exceeded` and never retried. An
+    # answer with `cap_reached` true (none is today) is raised as `:quota_exceeded`
+    # too, status 200, fresh or from the cache (which holds it a minute at most):
+    # {Error#result} is that answer, so an integration never runs on without the
+    # fields it was built on. No option turns the raise off.
     #
     # @param retries [Integer, nil] extra attempts, for THIS call only.
     # @param timeout [Numeric, nil] seconds each attempt may take, for THIS call only.
     # @param user_agent [String, nil] the `User-Agent` of the request you are
-    #   deciding on. With every field (a paid plan, or a free key's full
-    #   answers) the answer then carries {Result#user_agent}: the agent it names,
+    #   deciding on. With every field (a paid plan) the answer then carries
+    #   {Result#user_agent}: the agent it names,
     #   and whether this address bears that out. An empty one is none. An answer
     #   with one is cached apart from the address's plain answer and from another
     #   agent's. A bogon is still answered locally, with no `user_agent`.
@@ -148,7 +145,7 @@ module InternetData
     # What every database says about the address this client is calling from.
     #
     # The same answer {#lookup} would give for that address, at the same cost
-    # against your allowance. The address is the one our edge observed, so a
+    # against your quota. The address is the one our edge observed, so a
     # call made through a proxy or a VPN reports the exit it left through -
     # usually the point of asking.
     #
@@ -175,15 +172,10 @@ module InternetData
     # {#my_ip} and means something quite different: one is which address you are
     # calling FROM, the other is what the key you are calling WITH may spend.
     #
-    # Unlike a lookup there is no useful unauthenticated answer, so a client
-    # built without an API key gets an unauthorized error rather than a partial
-    # one.
-    #
-    # Usage counts against the ALLOWANCE WINDOW - on a paid plan the
-    # anniversary of the subscription, not the calendar month and not the
-    # billing period, and on the free plan the UTC day - and it is the same
-    # number a lookup is gated on. It can lag by a few seconds, because
-    # requests are counted in memory and flushed in aggregate.
+    # Usage counts against your organization's quota, from `window_start` to
+    # `window_end`, and it is the same number a lookup is gated on. It can lag by
+    # a few seconds, because requests are counted in memory and flushed in
+    # aggregate.
     #
     # Deliberately NOT cached: the whole point is what has been spent, and a
     # cached answer is a wrong one within seconds of the next request.
@@ -205,12 +197,12 @@ module InternetData
     # to line two lists up. An address that fails carries its error as its value,
     # so one bad entry cannot lose the rest of the answers: the API reports a
     # per-entry failure with the status the single lookup would have answered,
-    # and a chunk that fails as a whole marks every address in it. The batch
-    # endpoint needs a paid plan: without a key every address in a request of
-    # two or more carries an `:unauthorized` error, and a free-plan key's
-    # request of two or more a `:bad_request` (HTTP 402). A request of one
-    # address is answered as its lookup would be. An address whose answer has
-    # `cap_reached` true carries `:quota_exceeded`, with that answer as its
+    # and a chunk that fails as a whole marks every address in it, so an address
+    # past the organization's quota carries `:quota_exceeded`. The batch endpoint
+    # needs a paid plan: a free-plan key's request of two or more carries a
+    # `:bad_request` (HTTP 402) for every address. A request of one address is
+    # answered as its lookup would be. An address whose answer has `cap_reached`
+    # true (none does today) carries `:quota_exceeded`, with that answer as its
     # {Error#result}, as {#lookup} raises it, fresh or from the cache; the batch
     # still returns.
     #
@@ -284,7 +276,7 @@ module InternetData
     private
 
     # A lookup's answer, or the `:quota_exceeded` it is when `cap_reached` is true,
-    # holding it. Raised outside the retries: a capped answer is a 200 and is
+    # holding it. Raised outside the retries: such an answer is a 200 and is
     # never asked for again.
     def uncapped(answer)
       raise Error.capped(answer) if answer.cap_reached?
