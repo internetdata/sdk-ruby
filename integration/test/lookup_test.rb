@@ -9,11 +9,16 @@
 # every member the basics hold, each present flag a real boolean, and a paid
 # member ABSENT rather than false or 0.
 #
-# The CI key is on the free plan, and its organization has usually spent the
-# UTC day's lookups with every field. A keyed lookup therefore EITHER answers
-# with `cap_reached` false and every field OR raises `quota_exceeded` whose
-# `result` has `cap_reached` true and the basics: each is asserted by that
-# relation, never by which one a run happens to see.
+# The CI key is on the free plan, which answers the basics on its organization's
+# quota: every paid member absent, `cap_reached` false. Past the quota the API
+# answers a 429 without `Retry-After`, raised as `quota_exceeded` with no answer,
+# sent once and never retried, and every CI run shares that quota. A keyed lookup
+# therefore EITHER answers with the basics OR is that spent quota: each is
+# asserted by that relation, never by which one a run happens to see.
+#
+# Keyless lookups answer the basics too, and are budgeted at three a base (an
+# address, an AS, a domain), each asked once a run with retries off and shared by
+# the tests that read it.
 
 require_relative '../lib/staging'
 
@@ -28,6 +33,8 @@ class LookupTest < Minitest::Test
   DOMAIN = 'example.com'
   # The basics, what a lookup without a key answers for an address, an AS and a domain.
   BASICS = %w[ip is_bogon is_tor is_relay location asn hostname].freeze
+  # Every member of the free plan's answer, which the basics' three free flags and objects complete.
+  FREE_MEMBERS = (BASICS + %w[is_anycast tor relay]).freeze
   ASN_BASICS = %w[asn name country registry allocated domain].freeze
   DOMAIN_BASICS = %w[domain is_registered has_a has_aaaa has_mx has_ns has_cname].freeze
 
@@ -39,13 +46,12 @@ class LookupTest < Minitest::Test
 
   def test_a_keyless_lookup_is_the_basics_on_prod_and_staging
     [Staging::PROD_URL, Staging::BASE_URL].each do |base_url|
-      result = keyless(base_url).lookup(PROBE)
+      result = keyless_lookup(base_url)
 
       assert_equal PROBE, result.ip, base_url
       assert_equal false, result.is_bogon, "#{base_url}: a served answer is not a bogon"
       BASICS.each { |field| assert result.included?(field), "#{base_url}: the basics hold #{field}" }
-      assert_absent(result, %w[is_vpn is_hosting vpn whois hosted_domains company abuse cap_reached],
-                    base_url)
+      assert_absent(result, paid_members + %w[cap_reached], base_url)
       InternetData::Result::FLAGS.each do |flag|
         next unless result.included?(flag)
 
@@ -59,9 +65,8 @@ class LookupTest < Minitest::Test
 
   def test_a_keyless_asn_and_domain_lookup_is_the_basics_on_prod_and_staging
     [Staging::PROD_URL, Staging::BASE_URL].each do |base_url|
-      client = keyless(base_url)
-      asn = client.lookup_asn(ASN)
-      domain = client.lookup_domain(DOMAIN.upcase)
+      asn = keyless_as(base_url)
+      domain = keyless_domain(base_url)
 
       assert_equal ASN, asn.asn, base_url
       ASN_BASICS.each { |field| assert asn.included?(field), "#{base_url}: the basics hold #{field}" }
@@ -72,13 +77,16 @@ class LookupTest < Minitest::Test
     end
   end
 
-  def test_my_ip_answers_for_the_address_the_call_came_from_on_prod_and_staging
-    [Staging::PROD_URL, Staging::BASE_URL].each do |base_url|
-      result = keyless(base_url).my_ip
+  # Asked with the CI key, so it spends none of the keyless budget: the answer, or the spent quota.
+  def test_my_ip_answers_for_the_address_the_call_came_from
+    skip Staging.skip_reason if Staging.skip_reason
 
-      assert_kind_of String, result.ip, base_url
-      assert_equal false, result.is_bogon, "#{base_url}: a runner calls from a public address"
-    end
+    result = keyed_outcome { Staging.client(cache: false, retries: 0).my_ip }
+    return if result.nil?
+
+    assert_kind_of String, result.ip
+    assert_equal false, result.is_bogon, 'a runner calls from a public address'
+    assert_free_answer(result, 'my_ip')
   end
 
   def test_a_bogon_is_answered_without_touching_the_network
@@ -114,37 +122,38 @@ class LookupTest < Minitest::Test
   # which satisfies the containment below vacuously.
   def test_the_ci_key_reaches_the_wire_and_its_answer_contains_the_keyless_one
     skip Staging.skip_reason if Staging.skip_reason
-    keyed = keyed_answer.raw
-    keyless_fields = keyless(Staging::BASE_URL).lookup(PROBE).raw.keys
+    answer = keyed_answer
+    return if answer.nil?
 
-    (keyless_fields - keyed.keys).each { |field| flunk "the CI key's answer drops #{field}" }
-    assert_relation_of_cap_to_fields(keyed_answer, 'a keyed lookup')
+    (keyless_lookup(Staging::BASE_URL).raw.keys - answer.raw.keys).each { |field| flunk "the CI key's answer drops #{field}" }
+    assert_free_answer(answer, 'a keyed lookup')
   end
 
-  # A key's lookup is never silently the basics: past the allowance it raises, with
-  # the answer, and the same call without the allowance spent answers in full.
-  def test_a_keyed_lookup_answers_in_full_or_raises_quota_exceeded_with_the_basics
+  # A free key's lookup is the basics on its organization's quota, and past it a spent quota: never
+  # a paid member.
+  def test_a_keyed_lookup_answers_the_basics_or_raises_a_spent_quota
     skip Staging.skip_reason if Staging.skip_reason
 
-    outcome = keyed_outcome { Staging.client(cache: false).lookup(PROBE) }
+    outcome = keyed_outcome { Staging.client(cache: false, retries: 0).lookup(PROBE) }
+    return if outcome.nil?
 
-    assert_relation_of_cap_to_fields(outcome, 'a keyed lookup')
+    assert_free_answer(outcome, 'a keyed lookup')
     assert_equal PROBE, outcome.ip
   end
 
-  def test_a_keyed_asn_and_domain_lookup_answer_in_full_or_raise_quota_exceeded_with_the_basics
+  def test_a_keyed_asn_and_domain_lookup_answer_the_basics_or_raise_a_spent_quota
     skip Staging.skip_reason if Staging.skip_reason
-    client = Staging.client(cache: false)
+    client = Staging.client(cache: false, retries: 0)
 
     asn = keyed_outcome { client.lookup_asn(ASN) }
     domain = keyed_outcome { client.lookup_domain(DOMAIN) }
 
-    [[asn, 'an AS', %w[num_ips whois]], [domain, 'a domain', %w[dns]]].each do |answer, name, paid|
-      assert_includes [true, false], answer.cap_reached, "#{name}: a keyed answer carries cap_reached"
-      paid.each do |member|
-        assert_equal answer.cap_reached == false, answer.included?(member),
-                     "#{name}: #{member} is there exactly when the answer is not capped"
-      end
+    [[asn, 'an AS', %w[type num_ips whois prefixes]], [domain, 'a domain', %w[is_disposable dns ip_ranges disposable]]]
+      .each do |answer, name, paid|
+      next if answer.nil?
+
+      assert_equal false, answer.cap_reached, "#{name}: a free key's answer carries cap_reached, false"
+      paid.each { |member| refute answer.included?(member), "#{name}: #{member} is a paid member" }
     end
   end
 
@@ -176,53 +185,82 @@ class LookupTest < Minitest::Test
   def test_a_free_plan_keys_batch_of_one_is_answered_or_its_entry_is_quota_exceeded
     skip_unless_free_plan
 
-    answer = Staging.client(cache: false).lookup_batch([PROBE])[PROBE]
+    answer = Staging.client(cache: false, retries: 0).lookup_batch([PROBE])[PROBE]
 
     if answer.is_a?(InternetData::Error)
-      assert_equal :quota_exceeded, answer.kind, "a free-plan key's batch of one failed as #{answer.kind}"
-      assert_equal false, answer.retryable?
-      assert_kind_of InternetData::Result, answer.result
-      assert_relation_of_cap_to_fields(answer.result, 'a batch entry')
+      assert_spent_quota(answer, 'a batch entry')
     else
-      assert_relation_of_cap_to_fields(answer, 'a batch entry')
+      assert_free_answer(answer, 'a batch entry')
     end
   end
 
   private
 
+  # No retries, and one request a run for each of an address, an AS and a domain on each base: the tests
+  # that read them share the answer, and every run asks the keyless quota for three a base.
   def keyless(base_url, **options)
     Staging.facts
-    InternetData::Client.new(base_url: base_url, **options)
+    InternetData::Client.new(base_url: base_url, retries: 0, **options)
   end
 
+  KEYLESS = {}
+
+  def keyless_lookup(base_url)
+    KEYLESS[[base_url, :address]] ||= keyless(base_url).lookup(PROBE)
+  end
+
+  def keyless_as(base_url)
+    KEYLESS[[base_url, :as]] ||= keyless(base_url).lookup_asn(ASN)
+  end
+
+  def keyless_domain(base_url)
+    KEYLESS[[base_url, :domain]] ||= keyless(base_url).lookup_domain(DOMAIN.upcase)
+  end
+
+  # The CI key's lookup, asked once a run and shared: its answer, or nil for a spent quota.
   def keyed_answer
-    @keyed_answer ||= begin
-      before = Staging.facts.length
-      result = keyed_outcome { Staging.client.lookup(PROBE) }
-      sent = Staging.facts[before..]
-      assert(sent.any? { |fact| fact.origin == Staging::BASE_URL && fact.carried_key },
-             'the key never reached the wire')
-      result
-    end
+    return KEYLESS[:keyed] if KEYLESS.key?(:keyed)
+
+    before = Staging.facts.length
+    result = keyed_outcome { Staging.client(retries: 0).lookup(PROBE) }
+    sent = Staging.facts[before..]
+    assert(sent.any? { |fact| fact.origin == Staging::BASE_URL && fact.carried_key },
+           'the key never reached the wire')
+    assert_equal 1, sent.length, 'one request, never retried'
+    KEYLESS[:keyed] = result
   end
 
-  # The answer a keyed call gives: as returned, or the one a `quota_exceeded`
-  # carries. Any other error, and a `quota_exceeded` that carries no answer, fails.
+  # The answer a keyed call gives, or nil when the organization's quota is spent, which is a state of
+  # the plan: a 429 without `Retry-After`, raised as `quota_exceeded` with no answer. Any other error fails.
   def keyed_outcome
     yield
   rescue InternetData::Error => e
-    raise unless e.kind == :quota_exceeded && !e.result.nil?
+    raise unless e.kind == :quota_exceeded && e.result.nil?
 
-    assert_equal [false, 200], [e.retryable?, e.status], 'a capped answer is a 200 and is never retried'
-    assert_equal true, e.result.cap_reached, 'a quota_exceeded that carries an answer carries a capped one'
-    e.result
+    assert_spent_quota(e, 'a keyed call')
+    nil
   end
 
-  # A keyed answer carries `cap_reached`, and has every field exactly when it is false.
-  def assert_relation_of_cap_to_fields(result, name)
-    assert_includes [true, false], result.cap_reached, "#{name}: a keyed answer carries cap_reached"
-    assert_equal result.cap_reached == false, result.included?(:is_vpn),
-                 "#{name}: is_vpn is there exactly when the answer is not capped"
+  # A spent quota: a 429 raised as `quota_exceeded`, never retried, with no answer to read.
+  def assert_spent_quota(error, name)
+    assert_equal [:quota_exceeded, 429, false, nil], [error.kind, error.status, error.retryable?, error.result],
+                 "#{name}: a spent quota is a 429, never retried, with no answer (#{error.message})"
+  end
+
+  # What a free key is answered: the basics on its organization's quota, no paid member,
+  # `cap_reached` false.
+  def assert_free_answer(result, name)
+    assert_equal false, result.cap_reached, "#{name}: a free key's answer carries cap_reached, false"
+    paid_members.each { |member| refute result.included?(member), "#{name}: #{member} is a paid member" }
+    FREE_MEMBERS.each { |member| assert result.included?(member), "#{name}: the basics hold #{member}" }
+  end
+
+  # Every member a paid plan's answer can hold that the free plan's does not: the library's widest shape,
+  # a bogon's, less what the free plan answers, so a member the API adds joins it with the gem; the ISP
+  # proxy's two are named for a gem that predates them.
+  def paid_members
+    @paid_members ||= ((InternetData::Bogon.result('10.0.0.1').raw.keys + %w[is_ispproxy ispproxy]).uniq - FREE_MEMBERS)
+                      .reject { |member| %w[cap_reached].include?(member) }
   end
 
   def skip_unless_free_plan
@@ -233,8 +271,11 @@ class LookupTest < Minitest::Test
 
   def assert_absent(result, fields, where)
     fields.each do |field|
-      assert_nil result.public_send(field), "#{where}: #{field} is not in the basics, so it must be absent"
       refute result.included?(field), "#{where}: #{field} must not be reported as included"
+      # A reader a gem predating the member lacks has nothing to read.
+      next unless result.respond_to?(field)
+
+      assert_nil result.public_send(field), "#{where}: #{field} is not in the basics, so it must be absent"
       predicate = "#{field.delete_prefix('is_')}?"
       next unless result.respond_to?(predicate)
 
