@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.2 are described by their release commits.
 
+## 3.2.0 - 2026-12-05
+
+### Features
+
+- Read whether an address is an ISP proxy: is_ispproxy and ispproxy ([`6c433e7`](https://github.com/internetdata/sdk-ruby/commit/6c433e7811e144196716cb3145c69c1ae3bf8be4))
+
+### Fixes
+
+- Docs: a free key answers the basics on its quota, and examples pass a key ([`782db9b`](https://github.com/internetdata/sdk-ruby/commit/782db9b94497ba27f7eceaa845218d886ef61015))
+
 ## 3.1.0 - 2026-12-03
 
 ### Features
