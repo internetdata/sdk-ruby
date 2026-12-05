@@ -352,6 +352,18 @@ class ClientTest < Minitest::Test
       'dcproxy' => { 'provider' => 'p', 'provider_name' => 'P', 'first_seen' => '', 'last_seen' => '',
                      'hits' => '3', 'hits_days_pct' => 1, 'providers_num' => 1 },
     },
+    'an ispproxy last_seen of "monday"' => {
+      'ispproxy' => { 'provider' => 'p', 'provider_name' => 'P', 'first_seen' => '2026-09-05', 'last_seen' => 'monday',
+                      'confidence' => 'high' },
+    },
+    'an ispproxy first_seen of 30 February' => {
+      'ispproxy' => { 'provider' => 'p', 'provider_name' => 'P', 'first_seen' => '2026-02-30',
+                      'last_seen' => '2026-11-20', 'confidence' => 'high' },
+    },
+    'an ispproxy confidence of 1' => {
+      'ispproxy' => { 'provider' => 'p', 'provider_name' => 'P', 'first_seen' => '2026-09-05',
+                      'last_seen' => '2026-11-20', 'confidence' => 1 },
+    },
     'a null protocol' => {
       'pubproxy' => { 'entry' => true, 'exit' => false, 'protocols' => [nil], 'num_ports' => 1, 'num_proxies' => 1,
                       'last_seen' => '', 'last_usable' => '' },
@@ -552,6 +564,35 @@ class ClientTest < Minitest::Test
       end
       Typhoeus::Expectation.clear
     end
+  end
+
+  # ispproxy has a detail type of its own (no hits, hits_days_pct or providers_num), reads as served with
+  # a confidence the pin does not list, reads absent on the free answer like is_dcproxy and dcproxy, and a
+  # bogon answer carries both, false and empty.
+  def test_is_ispproxy_and_ispproxy_read_as_served_absent_on_a_free_answer_and_empty_on_a_bogon
+    detail = { 'provider' => 'proxyco', 'provider_name' => 'ProxyCo', 'first_seen' => '2026-09-05',
+               'last_seen' => '2026-11-20', 'confidence' => 'certain' }
+    stub_lookups('1.1.1.1' => { body: OK_BODY },
+                 '2.2.2.2' => { body: answer('2.2.2.2', 'is_ispproxy' => true, 'ispproxy' => detail) },
+                 '3.3.3.3' => { body: answer('3.3.3.3', 'is_ispproxy' => false, 'ispproxy' => {}) })
+    client = InternetData::Client.new(cache: false)
+
+    free = client.lookup('1.1.1.1')
+    assert_equal [nil, nil, false, false], [free.is_ispproxy, free.ispproxy, free.included?('is_ispproxy'), free.ispproxy?]
+    assert_equal [nil, nil, false], [free.is_dcproxy, free.dcproxy, free.included?('is_dcproxy')]
+
+    isp = client.lookup('2.2.2.2')
+    assert_equal [true, true, detail], [isp.is_ispproxy, isp.ispproxy?, isp.ispproxy]
+    assert_equal 'certain', isp.ispproxy['confidence']
+    assert_equal '2026-11-20', isp.ispproxy['last_seen']
+
+    no = client.lookup('3.3.3.3')
+    assert_equal [false, false, {}], [no.is_ispproxy, no.ispproxy?, no.ispproxy]
+
+    bogon = client.lookup('10.0.0.1')
+    assert_equal [false, {}, true], [bogon.is_ispproxy, bogon.ispproxy, bogon.included?('ispproxy')]
+    assert_includes InternetData::Result::FLAGS, 'is_ispproxy'
+    assert_includes InternetData::Result::DETAILS, 'ispproxy'
   end
 
   # A detail object requires no member: an empty one is present and empty under

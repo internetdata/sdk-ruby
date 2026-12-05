@@ -218,6 +218,37 @@ class MiddlewareTest < Minitest::Test
     assert_match(/does not include/, error.message)
   end
 
+  ISPPROXY = { 'provider' => 'proxyco', 'provider_name' => 'ProxyCo', 'first_seen' => '2026-09-05',
+               'last_seen' => '2026-11-20', 'confidence' => 'medium' }.freeze
+
+  # is_ispproxy is a paid member like is_dcproxy: a condition on it blocks a served
+  # true, passes a served false, and on a free answer, which lacks it, reports the
+  # plan gap and never blocks.
+  def test_a_condition_on_is_ispproxy_blocks_a_served_true_and_reports_a_plan_gap_on_a_free_answer
+    isp = PAID.merge('is_ispproxy' => true, 'ispproxy' => ISPPROXY)
+    client, = serving(isp)
+    blocked = core(client: client, block_condition: { 'is_ispproxy' => true }).evaluate(Req.new)
+
+    assert blocked.blocked?
+    assert_equal ISPPROXY, blocked.result.ispproxy
+
+    client, = serving(PAID.merge('is_ispproxy' => false, 'ispproxy' => {}))
+    refute core(client: client, block_condition: { is_ispproxy: true }).evaluate(Req.new).blocked?
+
+    client, = serving(FREE)
+    warnings = []
+    free = core(client: client, block_condition: { 'is_ispproxy' => true }, on_warn: ->(m) { warnings << m })
+           .evaluate(Req.new)
+
+    refute free.blocked?
+    assert_equal 1, warnings.length
+    assert_match(/is_ispproxy/, warnings.first)
+    assert_equal ['is_ispproxy'], InternetData::Middleware::Condition.missing_members({ 'is_ispproxy' => true }, free.result)
+
+    strict = core(client: client, block_condition: { 'is_ispproxy' => true }, on_missing_field: :raise)
+    assert_match(/does not include/, assert_raises(ArgumentError) { strict.evaluate(Req.new) }.message)
+  end
+
   # location is on every plan and its city is not, so a city condition on the
   # free answer can never fire: it is reported by its path, not passed over
   # because location itself was served.

@@ -40,6 +40,9 @@ module InternetData
     # In Mobile Proxy IP's 90-day window. On a paid plan.
     attr_accessor :is_mobproxy
 
+    # In ISP Proxy IP's 90-day window: a proxy server in a datacenter, on address space an internet service provider registers or announces. On a paid plan.
+    attr_accessor :is_ispproxy
+
     # In Public Proxy IP: a public proxy listens here, or its traffic left from here. On a paid plan.
     attr_accessor :is_pubproxy
 
@@ -93,6 +96,9 @@ module InternetData
 
     # `{}` when `is_mobproxy` is false. On a paid plan.
     attr_accessor :mobproxy
+
+    # `{}` when `is_ispproxy` is false. On a paid plan.
+    attr_accessor :ispproxy
 
     # `{}` when `is_pubproxy` is false. On a paid plan.
     attr_accessor :pubproxy
@@ -164,6 +170,7 @@ module InternetData
         :'is_resproxy' => :'is_resproxy',
         :'is_dcproxy' => :'is_dcproxy',
         :'is_mobproxy' => :'is_mobproxy',
+        :'is_ispproxy' => :'is_ispproxy',
         :'is_pubproxy' => :'is_pubproxy',
         :'is_hosting' => :'is_hosting',
         :'is_cdn' => :'is_cdn',
@@ -182,6 +189,7 @@ module InternetData
         :'resproxy' => :'resproxy',
         :'dcproxy' => :'dcproxy',
         :'mobproxy' => :'mobproxy',
+        :'ispproxy' => :'ispproxy',
         :'pubproxy' => :'pubproxy',
         :'hosting' => :'hosting',
         :'cdn' => :'cdn',
@@ -228,6 +236,7 @@ module InternetData
         :'is_resproxy' => :'Boolean',
         :'is_dcproxy' => :'Boolean',
         :'is_mobproxy' => :'Boolean',
+        :'is_ispproxy' => :'Boolean',
         :'is_pubproxy' => :'Boolean',
         :'is_hosting' => :'Boolean',
         :'is_cdn' => :'Boolean',
@@ -246,6 +255,7 @@ module InternetData
         :'resproxy' => :'ProxyDetail',
         :'dcproxy' => :'ProxyDetail',
         :'mobproxy' => :'ProxyDetail',
+        :'ispproxy' => :'IspproxyDetail',
         :'pubproxy' => :'PubproxyDetail',
         :'hosting' => :'ClassDetail',
         :'cdn' => :'ClassDetail',
@@ -333,6 +343,10 @@ module InternetData
         self.is_mobproxy = attributes[:'is_mobproxy']
       end
 
+      if attributes.key?(:'is_ispproxy')
+        self.is_ispproxy = attributes[:'is_ispproxy']
+      end
+
       if attributes.key?(:'is_pubproxy')
         self.is_pubproxy = attributes[:'is_pubproxy']
       end
@@ -409,6 +423,10 @@ module InternetData
 
       if attributes.key?(:'mobproxy')
         self.mobproxy = attributes[:'mobproxy']
+      end
+
+      if attributes.key?(:'ispproxy')
+        self.ispproxy = attributes[:'ispproxy']
       end
 
       if attributes.key?(:'pubproxy')
@@ -686,6 +704,7 @@ module InternetData
           is_resproxy == o.is_resproxy &&
           is_dcproxy == o.is_dcproxy &&
           is_mobproxy == o.is_mobproxy &&
+          is_ispproxy == o.is_ispproxy &&
           is_pubproxy == o.is_pubproxy &&
           is_hosting == o.is_hosting &&
           is_cdn == o.is_cdn &&
@@ -704,6 +723,7 @@ module InternetData
           resproxy == o.resproxy &&
           dcproxy == o.dcproxy &&
           mobproxy == o.mobproxy &&
+          ispproxy == o.ispproxy &&
           pubproxy == o.pubproxy &&
           hosting == o.hosting &&
           cdn == o.cdn &&
@@ -737,7 +757,7 @@ module InternetData
     # Calculates hash code according to all attributes.
     # @return [Integer] Hash code
     def hash
-      [ip, is_bogon, is_vpn, is_tor, is_relay, is_resproxy, is_dcproxy, is_mobproxy, is_pubproxy, is_hosting, is_cdn, is_bot, is_anycast, is_carrier, is_satellite, is_ssh, is_smtp, is_web, is_dns_resolver, is_bittorrent, vpn, tor, relay, resproxy, dcproxy, mobproxy, pubproxy, hosting, cdn, bot, carrier, satellite, ssh, smtp, web, dns_resolver, bittorrent, location, asn, company, hostname, abuse, whois, rwhois, reverse_ip, hosted_domains, user_agent, cap_reached].hash
+      [ip, is_bogon, is_vpn, is_tor, is_relay, is_resproxy, is_dcproxy, is_mobproxy, is_ispproxy, is_pubproxy, is_hosting, is_cdn, is_bot, is_anycast, is_carrier, is_satellite, is_ssh, is_smtp, is_web, is_dns_resolver, is_bittorrent, vpn, tor, relay, resproxy, dcproxy, mobproxy, ispproxy, pubproxy, hosting, cdn, bot, carrier, satellite, ssh, smtp, web, dns_resolver, bittorrent, location, asn, company, hostname, abuse, whois, rwhois, reverse_ip, hosted_domains, user_agent, cap_reached].hash
     end
 
     # Builds the object from hash

@@ -382,6 +382,7 @@ module InternetData
       'LookupResponse' => %i[ip is_bogon is_tor is_relay is_anycast tor relay location asn hostname],
       'ClassDetail' => [],
       'ProxyDetail' => [],
+      'IspproxyDetail' => [],
       'PubproxyDetail' => [],
       'CarrierDetail' => [],
       'SatelliteDetail' => [],

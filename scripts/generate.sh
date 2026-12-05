@@ -53,7 +53,7 @@ SELECT="${SELECT}:OauthMetadata:DeviceAuthorization:TokenResponse:ClientRegistra
 # client checks a served answer against, the batch's entry error, and the
 # entitlement my_entitlement returns. The Lookup and Entitlement tags are not
 # selected: the client builds those requests itself, and a batch queues them.
-SELECT="${SELECT}:LookupResponse:ClassDetail:ProxyDetail:PubproxyDetail:CarrierDetail:SatelliteDetail"
+SELECT="${SELECT}:LookupResponse:ClassDetail:ProxyDetail:IspproxyDetail:PubproxyDetail:CarrierDetail:SatelliteDetail"
 SELECT="${SELECT}:SshDetail:SmtpDetail:WebDetail:DnsResolverDetail:BitTorrentDetail:Location:Asn:Company"
 SELECT="${SELECT}:AbuseContact:Whois:Rwhois:ReverseIp:HostedDomains:AsnLookupResponse:AsnPrefix:ReverseAsn:AsnHostedDomains:DomainLookupResponse"
 SELECT="${SELECT}:DomainDns:DnsAddressRecord:DnsMxRecord:DnsNsRecord:DnsCnameRecord:DomainIpRanges"

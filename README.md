@@ -47,6 +47,8 @@ result.vpn['provider_name']  # => "Mullvad", on a paid plan
 result.location['city']      # => "Vienna", on a paid plan
 ```
 
+`is_ispproxy` and `ispproxy` are paid members too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy. `ispproxy` names the `provider`, the `first_seen` and `last_seen` days and a `confidence` of `high`, `medium` or `low`.
+
 ### A spent quota
 
 The API answers a spent quota with a `429`, raised as an `InternetData::Error` of kind `:quota_exceeded` and never retried. An answer that carries `cap_reached` true (none does today) raises the same kind, with status 200 and the answer as `result`, so an integration never runs on without the fields it was built on. No client option turns it off, and catching it is how you carry on:

@@ -70,13 +70,13 @@ module InternetData
     include Answer
 
     FLAGS = %w[
-      is_vpn is_tor is_relay is_resproxy is_dcproxy is_mobproxy is_pubproxy is_hosting is_cdn is_bot
+      is_vpn is_tor is_relay is_resproxy is_dcproxy is_mobproxy is_ispproxy is_pubproxy is_hosting is_cdn is_bot
       is_anycast is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent
     ].freeze
 
     # The detail object behind each flag that has one; `is_anycast` has none.
     DETAILS = %w[
-      vpn tor relay resproxy dcproxy mobproxy pubproxy hosting cdn bot carrier satellite ssh smtp
+      vpn tor relay resproxy dcproxy mobproxy ispproxy pubproxy hosting cdn bot carrier satellite ssh smtp
       dns_resolver bittorrent
     ].freeze
 
@@ -163,6 +163,18 @@ module InternetData
     # `is_mobproxy` with an absent member read as false.
     def mobproxy?
       @raw['is_mobproxy'] == true
+    end
+
+    # Whether the address is an ISP proxy: a proxy server in a datacenter, on
+    # address space an internet service provider registers or announces. Nil when
+    # your plan does not include it. On a paid plan.
+    def is_ispproxy
+      @raw['is_ispproxy']
+    end
+
+    # `is_ispproxy` with an absent member read as false.
+    def ispproxy?
+      @raw['is_ispproxy'] == true
     end
 
     # Whether a public proxy listens on the address or its traffic left from it
@@ -326,6 +338,12 @@ module InternetData
     # Detail for `is_mobproxy`. On a paid plan.
     def mobproxy
       @raw['mobproxy']
+    end
+
+    # Detail for `is_ispproxy`: `provider`, `provider_name`, `first_seen`,
+    # `last_seen` and `confidence`. On a paid plan.
+    def ispproxy
+      @raw['ispproxy']
     end
 
     # Detail for `is_pubproxy`. On a paid plan.
