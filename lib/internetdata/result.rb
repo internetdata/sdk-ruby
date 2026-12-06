@@ -177,8 +177,9 @@ module InternetData
       @raw['is_ispproxy'] == true
     end
 
-    # Whether a public proxy listens on the address or its traffic left from it
-    # (Public Proxy IP), or nil when your plan does not include it. On a paid plan.
+    # Whether the address is in Public Proxy IP's 90-day window (a public proxy
+    # listens here, or its traffic left from here), or nil when your plan does not
+    # include it. On a paid plan.
     def is_pubproxy
       @raw['is_pubproxy']
     end
