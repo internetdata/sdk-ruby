@@ -501,6 +501,13 @@ class ConformanceTest < Minitest::Test
         refute result.public_send(object).key?(member), "#{name}: #{object}.#{member} must be ABSENT"
       end
     end
+    # Member by member, so a decoder reading one member into another fails
+    (expect['presentIn'] || {}).each do |object, members|
+      members.each do |member, value|
+        assert_equal value, result.public_send(object)[member],
+                     "#{name}: #{object}.#{member} should be #{value.inspect}"
+      end
+    end
   end
 
   def predicate_for(field)
