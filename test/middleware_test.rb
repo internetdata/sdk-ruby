@@ -43,6 +43,12 @@ class MiddlewareTest < Minitest::Test
     InternetData::Middleware::Core.new(SELECTORS.default, **options)
   end
 
+  # The core's log limiter, read from `clock` in place of the monotonic clock.
+  def limit_on(subject, clock)
+    interval = InternetData::Middleware::CAPPED_LOG_INTERVAL
+    subject.instance_variable_set(:@capped_log, InternetData::Middleware::Throttle.new(interval, clock: clock))
+  end
+
   def serving(body, status: 200, headers: {})
     ip = body['ip'] || PUBLIC_IP
     calls = stub_lookups(ip => { status: status, body: body, headers: headers })
@@ -176,15 +182,105 @@ class MiddlewareTest < Minitest::Test
     assert_match(/refused/, lines[:first].first)
   end
 
-  # Only a capped answer is logged as one: any other failure is as quiet as it was.
-  def test_no_other_failure_logs_an_error
-    client, = serving({ 'ip' => PUBLIC_IP, 'error' => 'overage cap reached' }, status: 429)
+  # A key past its quota is refused with a 429 and no answer to carry: the capped
+  # lookup's twin, failing open and logged on the same once-a-minute limiter.
+  def test_a_spent_quota_fails_open_with_nothing_attached_and_logs_once_a_minute
+    c = MIDDLEWARE.fetch('quotaSpent')
+    log = c['expect']['log']
+    assert_equal %w[error quota_exceeded], [log['level'], log['names']]
+    assert_equal log['atMostPerSeconds'], InternetData::Middleware::CAPPED_LOG_INTERVAL
+    client, calls = serving(c['body'], status: c['status'], headers: c['headers'])
     errors = []
-    lookup = core(client: client, on_error: ->(m) { errors << m }).evaluate(Req.new)
+    subject = core(client: client, block_condition: c['condition'],
+                   on_error: ->(m) { errors << m }, on_warn: ->(m) { flunk("warned: #{m}") })
+    now = 1000.0
+    limit_on(subject, -> { now })
 
-    assert_equal :quota_exceeded, lookup.error.kind
-    assert_nil lookup.error.result
-    assert_empty errors, 'a 429 holds no answer'
+    5.times do
+      lookup = subject.evaluate(Req.new)
+
+      assert_equal c['expect']['failOpen']['passes'], !lookup.blocked?, 'it fails open'
+      assert_equal c['expect']['failOpen']['attached'], !lookup.result.nil?, 'with nothing attached'
+      assert_equal :quota_exceeded, lookup.error.kind
+      assert_nil lookup.error.result, 'a spent quota carries no answer'
+    end
+    assert_equal 5, calls.length, 'the client had no cache, so every request looked up'
+    assert_equal 1, errors.length, 'one line however many requests fail open'
+    assert_match(/quota_exceeded/, errors.first)
+
+    now += 59.9
+    subject.evaluate(Req.new)
+    assert_equal 1, errors.length, 'still inside the minute'
+    now += 0.1
+    2.times { subject.evaluate(Req.new) }
+    assert_equal 2, errors.length, 'a minute on it logs again'
+  end
+
+  def test_a_spent_quota_is_refused_under_fail_closed_and_each_middleware_logs_for_itself
+    c = MIDDLEWARE.fetch('quotaSpent')
+    client, = serving(c['body'], status: c['status'], headers: c['headers'])
+    lines = { first: [], second: [] }
+    closed = core(client: client, block_condition: c['condition'], fail_closed: true,
+                  on_error: ->(m) { lines[:first] << m })
+    other = core(client: client, on_error: ->(m) { lines[:second] << m })
+
+    assert_equal !c['expect']['failClosed']['passes'], closed.evaluate(Req.new).blocked?
+    refute other.evaluate(Req.new).blocked?, 'no condition, nothing to refuse'
+    assert_equal [1, 1], [lines[:first].length, lines[:second].length]
+    assert_match(/refused/, lines[:first].first)
+  end
+
+  # Without an on_error the line goes to stderr, where a site's log collector reads it.
+  def test_a_spent_quota_is_written_to_stderr_without_an_on_error
+    c = MIDDLEWARE.fetch('quotaSpent')
+    client, = serving(c['body'], status: c['status'], headers: c['headers'])
+    _, err = capture_io { core(client: client, block_condition: c['condition']).evaluate(Req.new) }
+
+    assert_match(/\A\[internetdata\] error: lookups fail with quota_exceeded: /, err)
+  end
+
+  # A capped answer and a spent quota are one limiter: within a minute of each
+  # other they log once.
+  def test_a_capped_answer_and_a_spent_quota_share_the_limiter
+    capped = MIDDLEWARE.fetch('capped')
+    spent_ip = '45.83.91.1'
+    spent = MIDDLEWARE.fetch('quotaSpent')
+    stub_lookups(
+      capped['body']['ip'] => { status: 200, body: capped['body'] },
+      spent_ip => { status: spent['status'], body: spent['body'], headers: spent['headers'] }
+    )
+    errors = []
+    client = InternetData::Client.new(cache: false, retries: 0)
+    subject = core(client: client, on_error: ->(m) { errors << m })
+    now = 1000.0
+    limit_on(subject, -> { now })
+
+    capped_ip = capped['body']['ip']
+    refute_nil subject.evaluate(Req.new({}, capped_ip)).error.result, 'the capped answer carries itself'
+    assert_nil subject.evaluate(Req.new({}, spent_ip)).error.result
+    assert_equal 1, errors.length, 'two kinds, one minute, one line'
+    now += InternetData::Middleware::CAPPED_LOG_INTERVAL
+    subject.evaluate(Req.new({}, spent_ip))
+    assert_equal 2, errors.length, 'a minute on, the spent quota logs'
+    subject.evaluate(Req.new({}, capped_ip))
+    assert_equal 2, errors.length, 'and holds the capped answer back'
+  end
+
+  # Only a quota_exceeded writes the line: a 500, a rate limit and a refused key do not.
+  def test_no_other_failure_logs_an_error
+    {
+      'a 500' => [{ 'error' => 'lookup failed' }, 500, {}],
+      'a rate limit' => [{ 'error' => 'rate limit exceeded' }, 429, { 'Retry-After' => '30' }],
+      'a 401' => [{ 'error' => 'bad key' }, 401, {}],
+    }.each do |name, (body, status, headers)|
+      client, = serving({ 'ip' => PUBLIC_IP }.merge(body), status: status, headers: headers)
+      errors = []
+      lookup = core(client: client, on_error: ->(m) { errors << m }).evaluate(Req.new)
+
+      refute_equal :quota_exceeded, lookup.error.kind, name
+      assert_nil lookup.result, name
+      assert_empty errors, "#{name} logs nothing"
+    end
   end
 
   def test_a_private_client_address_warns_once_and_never_reaches_the_network

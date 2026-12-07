@@ -42,7 +42,7 @@ module InternetData
     AGENTS_MAX_ADDRESSES = 10_000
     private_constant :AGENTS_TTL, :AGENTS_MAX_ADDRESSES
 
-    # The shortest gap, in seconds, between two errors logged for capped lookups
+    # The shortest gap, in seconds, between two errors logged for a spent quota
     # by one middleware.
     CAPPED_LOG_INTERVAL = 60
 
@@ -98,13 +98,13 @@ module InternetData
       #   `bot.verified` is true. A free key never gets a verdict, so nothing is
       #   let through there, and that is warned of once under `on_missing_field`.
       # @option options [Boolean] :fail_closed (false) refuse a request whose
-      #   lookup failed, a capped answer included, rather than let it through.
+      #   lookup failed, a spent quota included, rather than let it through.
       # @option options [#call] :on_error receives the message of an error the
-      #   middleware logs: a lookup that raised `quota_exceeded` with its answer
-      #   (none does today), at most once a minute per middleware however many
-      #   requests fail that way. The
-      #   request fails open with nothing attached, or is refused under
-      #   `fail_closed`. Written to stderr when none is given.
+      #   middleware logs: a lookup that raised `quota_exceeded`, a key past its
+      #   quota (a 429 with no answer) or an answer carrying `cap_reached` (none
+      #   does today), at most once a minute per middleware however many
+      #   requests fail that way. The request fails open with nothing attached,
+      #   or is refused under `fail_closed`. Written to stderr when none is given.
       def initialize(default_ip_selector, user_agent_of = DEFAULT_USER_AGENT, **options)
         Condition.validate!(options[:block_condition])
         @condition = options[:block_condition]
@@ -136,8 +136,9 @@ module InternetData
       # Classify one request. Answers nil when `skip` claimed it.
       #
       # A failed LOOKUP is not raised: it lands on `Lookup#error` and the
-      # request is let through. A capped answer is a failed lookup, `quota_exceeded`
-      # with the answer as `error.result`: nothing is attached, and it is logged.
+      # request is let through. A spent quota is a failed lookup, `quota_exceeded`:
+      # a 429 with no answer, or a capped answer carried as `error.result`.
+      # Nothing is attached, and it is logged.
       # What CAN raise is a misconfiguration - a condition naming a member the plan
       # does not serve, with `on_missing_field: :raise`.
       def evaluate(request)
@@ -162,7 +163,7 @@ module InternetData
         begin
           result = @client.lookup(ip, retries: @retries, **(agent ? { user_agent: agent } : {}))
         rescue InternetData::Error => e
-          log_capped(e)
+          log_quota_exceeded(e)
           return Lookup.new(blocked: @fail_closed, ip: ip, error: e)
         end
         decide(ip, result, claim)
@@ -170,11 +171,11 @@ module InternetData
 
       private
 
-      # A capped answer raised `quota_exceeded` with its answer: every lookup now
-      # fails until the quota resets, so it is an error worth a line, once a minute
-      # and never one per request.
-      def log_capped(error)
-        return unless error.kind == :quota_exceeded && !error.result.nil?
+      # A spent quota, whether the 429 came with no answer or a capped answer
+      # carried one: every lookup now fails until the quota resets, so it is an
+      # error worth a line, once a minute and never one per request.
+      def log_quota_exceeded(error)
+        return unless error.kind == :quota_exceeded
         return unless @capped_log.pass?
 
         message = "lookups fail with quota_exceeded: #{error.message}. Requests " \
