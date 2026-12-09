@@ -74,24 +74,11 @@ class ClientTest < Minitest::Test
   end
 
   # The issuer is the apex and the API host serves no OAuth route, so the oauth
-  # accessor alone derives its host from the base URL.
+  # accessor alone derives its host from the base URL. The corpus holds the vectors.
   def test_oauth_signs_in_at_the_apex_of_the_api_host
-    {
-      'https://api.internetdata.io' => 'https://internetdata.io',
-      'https://api.internetdata.io/' => 'https://internetdata.io',
-      'https://api-staging.internetdata.io' => 'https://staging.internetdata.io',
-      'https://API-Staging.internetdata.io' => 'https://Staging.internetdata.io',
-      'https://internetdata.io' => 'https://internetdata.io',
-      'https://staging.internetdata.io' => 'https://staging.internetdata.io',
-      'https://apidocs.example.com' => 'https://apidocs.example.com',
-      'https://api-.example.com' => 'https://api-.example.com',
-      'http://127.0.0.1:8080/base' => 'http://127.0.0.1:8080/base',
-    }.each do |base_url, apex|
-      url = InternetData::Client.new(base_url: base_url).oauth.authorization_url('cli', 'http://127.0.0.1/cb', 'c')
+    cases = TestHelper::CORPUS['oauth']['apex']['cases']
 
-      assert url.start_with?("#{apex}/oauth/authorize?"), "#{base_url}: #{url}"
-    end
-
+    assert_operator cases.length, :>=, 12
     Typhoeus::Config.block_connection = true
     calls = []
     Typhoeus.stub(/./).and_return do |request|
@@ -99,6 +86,19 @@ class ClientTest < Minitest::Test
       json_response(200, { 'issuer' => 'https://internetdata.io', 'authorization_endpoint' => 'a',
                            'token_endpoint' => 't' })
     end
+    cases.each do |c|
+      oauth = InternetData::Client.new(base_url: c['baseUrl']).oauth
+      calls.clear
+
+      oauth.metadata
+
+      assert_equal ["#{c['apex']}/.well-known/oauth-authorization-server"], calls, c['baseUrl']
+      url = oauth.authorization_url('cli', 'http://127.0.0.1/cb', 'c')
+
+      assert url.start_with?("#{c['apex']}/oauth/authorize?"), "#{c['baseUrl']}: #{url}"
+    end
+
+    calls.clear
     InternetData::Client.new.oauth.metadata
     assert_equal ['https://internetdata.io/.well-known/oauth-authorization-server'], calls
   end
