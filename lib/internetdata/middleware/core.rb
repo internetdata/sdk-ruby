@@ -83,10 +83,19 @@ module InternetData
 
     # Resolve, classify, decide.
     class Core
+      # Every option {#initialize} reads. Any other key does nothing, and building the
+      # middleware warns of it, naming the nearest of these.
+      OPTIONS = %i[
+        block_condition ip_selector allow_bots fail_closed on_missing_field skip on_warn
+        on_error retries client api_key base_url timeout
+      ].freeze
+
       # @param default_ip_selector [#call] the framework's own accessor, used
       #   when the caller named none.
       # @param user_agent_of [#call] reads the request's own `User-Agent`, which
       #   `allow_bots: true` sends with the lookup.
+      # @param known_options [Array<Symbol>] options an adapter reads itself, so
+      #   they are no strays here: the Rails adapter's `on_blocked`.
       # @option options [Boolean] :allow_bots (false) send the request's own
       #   `User-Agent` with its lookup when it names a crawler, and never refuse
       #   a request whose answer says `user_agent.verdict` is `verified`,
@@ -105,7 +114,11 @@ module InternetData
       #   does today), at most once a minute per middleware however many
       #   requests fail that way. The request fails open with nothing attached,
       #   or is refused under `fail_closed`. Written to stderr when none is given.
-      def initialize(default_ip_selector, user_agent_of = DEFAULT_USER_AGENT, **options)
+      #
+      # A key outside {OPTIONS} and `known_options`, a misspelling or a string where
+      # a symbol is read, is no error: it is warned of once, through `on_warn` or
+      # standard error as every other warning is, and the middleware builds.
+      def initialize(default_ip_selector, user_agent_of = DEFAULT_USER_AGENT, known_options: [], **options)
         Condition.validate!(options[:block_condition])
         @condition = options[:block_condition]
         @selector = options[:ip_selector] || default_ip_selector
@@ -126,6 +139,7 @@ module InternetData
           **{ base_url: options[:base_url] }.compact,
           timeout: options.fetch(:timeout, DEFAULT_TIMEOUT)
         )
+        warn_unknown_options(options, OPTIONS + known_options)
       end
 
       # Whether a condition was configured at all.
@@ -170,6 +184,40 @@ module InternetData
       end
 
       private
+
+      # One warning per key that names no option, which did nothing before: a
+      # visitor got the page where `block_condition` would have refused them.
+      def warn_unknown_options(options, known)
+        options.each_key do |key|
+          next if known.include?(key)
+
+          warn_once("unknown option #{key.inspect}, which does nothing. #{unknown_option_hint(key, known)}")
+        end
+      end
+
+      def unknown_option_hint(key, known)
+        nearest = nearest_option(key, known)
+        return "The options are #{known.join(', ')}." if nearest.nil?
+
+        hint = "Did you mean #{nearest.to_sym.inspect}"
+        # `timeout_ms: 2500` read as `timeout: 2500` would hold a visitor for 42 minutes.
+        hint += ', which takes seconds' if nearest == 'timeout'
+        "#{hint}?"
+      end
+
+      # The option nearest `key`, as a String, or nil: `key` itself where it is
+      # one written as a String, and else DidYouMean's pick, where the process
+      # has it (`--disable-did_you_mean` leaves it out). A suggestion is a
+      # courtesy, never a reason an app fails to boot.
+      def nearest_option(key, known)
+        names = known.map(&:to_s)
+        return key.to_s if names.include?(key.to_s)
+        return nil unless defined?(::DidYouMean::SpellChecker)
+
+        ::DidYouMean::SpellChecker.new(dictionary: names).correct(key.to_s).first
+      rescue StandardError
+        nil
+      end
 
       # A spent quota, whether the 429 came with no answer or a capped answer
       # carried one: every lookup now fails until the quota resets, so it is an
