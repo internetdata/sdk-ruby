@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.2 are described by their release commits.
 
+## 3.4.0 - 2026-12-10
+
+### Fixes
+
+- Middleware: warn of an option it does not read, naming the nearest one ([`548197a`](https://github.com/internetdata/sdk-ruby/commit/548197a5901a2a0050dec5d6986967f1704f3598))
+- Five more crawler terms, and five more OAuth host test vectors ([`9886cbb`](https://github.com/internetdata/sdk-ruby/commit/9886cbbc7308d925aeb90663211c322115dd411b))
+- Middleware: allowBots sends the User-Agent of 5 more named crawlers ([`dff8104`](https://github.com/internetdata/sdk-ruby/commit/dff8104c63fb6f15aa433d06d0abcd6a42502d01))
+
 ## 3.3.1 - 2026-12-08
 
 ### Fixes
