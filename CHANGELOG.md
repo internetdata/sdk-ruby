@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.2 are described by their release commits.
 
+## 3.5.0 - 2026-12-11
+
+### Features
+
+- Read the domains an organization's IP ranges are listed under: ip_ranges.domains and a range's domain ([`822af25`](https://github.com/internetdata/sdk-ruby/commit/822af251c17d8ed9caef9b9cd1adff47f8466702))
+- Nine more crawler terms, and drop an OAuth host test vector that names no valid host ([`cc55449`](https://github.com/internetdata/sdk-ruby/commit/cc55449bf278948a8f61deee94603a78607674fc))
+
 ## 3.4.0 - 2026-12-10
 
 ### Fixes
