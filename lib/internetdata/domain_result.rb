@@ -118,7 +118,14 @@ module InternetData
       @raw['cohosted_domains']
     end
 
-    # Its organization's IP ranges, from Domain IP Ranges. On a paid plan.
+    # Its organization's IP ranges, from Domain IP Ranges, as a wire hash:
+    # `domain` (its main one where the organization has several),
+    # `redirects_to`, `total` (how many ranges it holds, across every domain in
+    # `domains`), `ipv4`, `domains` (each of the organization's domains its
+    # ranges are listed under, with its own `domain`, `total` and `ipv4`) and
+    # `ranges`, each with a `domain` for the one it is listed under. `domains`
+    # and a range's `domain` are absent when the answer does not carry them.
+    # On a paid plan.
     def ip_ranges
       @raw['ip_ranges']
     end

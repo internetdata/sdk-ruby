@@ -414,6 +414,7 @@ module InternetData
       'DnsNsRecord' => %i[host last_seen],
       'DnsCnameRecord' => %i[target last_seen],
       'DomainIpRanges' => %i[domain redirects_to total ipv4 ranges],
+      'DomainIpRangesDomain' => %i[domain total ipv4],
       'DomainIpRange' => %i[range name country],
       'DisposableDetail' => [],
       'DomainHost' => %i[ip asn],

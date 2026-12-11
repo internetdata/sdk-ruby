@@ -411,6 +411,16 @@ class ClientTest < Minitest::Test
     'a reverse_asn total of "3"' => { 'reverse_asn' => { 'total' => '3', 'domains' => [] } },
   }.freeze
 
+  # A paid domain answer's ip_ranges, the organization's two domains under it, and one
+  # range listed under a domain and one not.
+  IP_RANGES = {
+    'domain' => 'zoom.us', 'redirects_to' => '', 'total' => 2, 'ipv4' => 512,
+    'domains' => [{ 'domain' => 'zoom.us', 'total' => 1, 'ipv4' => 256 },
+                  { 'domain' => 'zoom.com', 'total' => 1, 'ipv4' => 256 }],
+    'ranges' => [{ 'range' => '192.0.2.0/24', 'name' => 'EXAMPLE-NET', 'country' => 'US', 'domain' => 'zoom.us' },
+                 { 'range' => '198.51.100.0/24', 'name' => 'EXAMPLE-NET-2', 'country' => 'US' }],
+  }.freeze
+
   DOMAIN_WRONG_TYPED = {
     'is_registered of "yes"' => { 'is_registered' => 'yes' },
     'a cap_reached of "false"' => { 'cap_reached' => 'false' },
@@ -418,6 +428,34 @@ class ClientTest < Minitest::Test
     'an IP range without its country' => {
       'ip_ranges' => { 'domain' => 'example.com', 'redirects_to' => '', 'total' => 1, 'ipv4' => 256,
                        'ranges' => [{ 'range' => '192.0.2.0/24', 'name' => 'EXAMPLE-NET' }] },
+    },
+    'ip_ranges domains of "zoom.us"' => { 'ip_ranges' => IP_RANGES.merge('domains' => 'zoom.us') },
+    'ip_ranges domains of {}' => { 'ip_ranges' => IP_RANGES.merge('domains' => {}) },
+    'an ip_ranges domains entry of null' => { 'ip_ranges' => IP_RANGES.merge('domains' => [nil]) },
+    'an ip_ranges domains entry of "zoom.us"' => { 'ip_ranges' => IP_RANGES.merge('domains' => ['zoom.us']) },
+    'an ip_ranges domains entry without its domain' => {
+      'ip_ranges' => IP_RANGES.merge('domains' => [{ 'total' => 1, 'ipv4' => 256 }]),
+    },
+    'an ip_ranges domains entry without its total' => {
+      'ip_ranges' => IP_RANGES.merge('domains' => [{ 'domain' => 'zoom.us', 'ipv4' => 256 }]),
+    },
+    'an ip_ranges domains entry without its ipv4' => {
+      'ip_ranges' => IP_RANGES.merge('domains' => [{ 'domain' => 'zoom.us', 'total' => 1 }]),
+    },
+    'an ip_ranges domains entry domain of 5' => {
+      'ip_ranges' => IP_RANGES.merge('domains' => [{ 'domain' => 5, 'total' => 1, 'ipv4' => 256 }]),
+    },
+    'an ip_ranges domains entry total of "x"' => {
+      'ip_ranges' => IP_RANGES.merge('domains' => [{ 'domain' => 'zoom.us', 'total' => 'x', 'ipv4' => 256 }]),
+    },
+    'an ip_ranges domains entry ipv4 of 1.5' => {
+      'ip_ranges' => IP_RANGES.merge('domains' => [{ 'domain' => 'zoom.us', 'total' => 1, 'ipv4' => 1.5 }]),
+    },
+    'an ip_ranges domains entry total of null' => {
+      'ip_ranges' => IP_RANGES.merge('domains' => [{ 'domain' => 'zoom.us', 'total' => nil, 'ipv4' => 256 }]),
+    },
+    'an IP range domain of 5' => {
+      'ip_ranges' => IP_RANGES.merge('ranges' => [IP_RANGES['ranges'].first.merge('domain' => 5)]),
     },
     'has_mx missing' => { 'has_mx' => nil },
     'a hosting entry without its asn' => { 'hosting' => [{ 'ip' => '192.0.2.10' }] },
@@ -490,6 +528,31 @@ class ClientTest < Minitest::Test
     ensure
       Typhoeus::Expectation.clear
     end
+  end
+
+  # The organization's domains an answer's ip_ranges lists its ranges under read as
+  # served, and each range's own domain where it names one; an answer without them
+  # reads absent, never an empty list or "".
+  def test_ip_ranges_domains_and_a_ranges_domain_read_as_served_and_absent_when_not
+    without = IP_RANGES.except('domains').merge('ranges' => IP_RANGES['ranges'].map { |r| r.except('domain') })
+    stub_lookups(
+      'domain/zoom.us' => { body: DOMAIN_BODY.merge('domain' => 'zoom.us', 'ip_ranges' => IP_RANGES) },
+      'domain/example.com' => { body: DOMAIN_BODY.merge('ip_ranges' => without) },
+      'domain/example.net' => { body: DOMAIN_BODY.merge('ip_ranges' => IP_RANGES.merge('domains' => nil)) },
+    )
+    client = InternetData::Client.new
+
+    ranges = client.lookup_domain('zoom.us').ip_ranges
+    assert_equal [%w[zoom.us zoom.com], [1, 1], [256, 256]],
+                 [ranges['domains'].map { |d| d['domain'] }, ranges['domains'].map { |d| d['total'] },
+                  ranges['domains'].map { |d| d['ipv4'] }]
+    assert_equal [2, 512, 'zoom.us'], [ranges['total'], ranges['ipv4'], ranges['domain']]
+    assert_equal ['zoom.us', nil], ranges['ranges'].map { |r| r['domain'] }
+
+    bare = client.lookup_domain('example.com').ip_ranges
+    assert_nil bare['domains']
+    assert_equal [nil, nil], bare['ranges'].map { |r| r['domain'] }
+    assert_nil client.lookup_domain('example.net').ip_ranges['domains']
   end
 
   # What a served seen day may not be: RFC 3339's full-date on a day its month
