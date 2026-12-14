@@ -5,6 +5,7 @@ module InternetData
   module Middleware
     module Crawlers
       TERMS = [
+        '(nava/',
         '+http',
         'accessstatus',
         'adretriever',
@@ -99,6 +100,8 @@ module InternetData
         'sansec security monitor',
         'screaming frog',
         'securityheaders',
+        'semonto/',
+        'sendcloud/',
         'shopify-captain-hook',
         'simpay-ipn',
         'sistrix optimizer',
@@ -106,7 +109,9 @@ module InternetData
         'skypeuripreview',
         'slack-imgproxy',
         'slurp',
+        'snipcart/',
         'sogou',
+        'solarwinds/',
         'spider',
         'stape',
         'statuscake',
