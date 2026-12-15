@@ -2,6 +2,21 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.2 are described by their release commits.
 
+## 3.5.1 - 2026-12-15
+
+### Fixes
+
+- An empty error message falls back to the API's rc ([`1065c15`](https://github.com/internetdata/sdk-ruby/commit/1065c1552379515778c38277ff474ab837aefc88))
+- README: a paid plan, at the volume you need, with no plan named ([`cf6f473`](https://github.com/internetdata/sdk-ruby/commit/cf6f473a9e3749ca7af42643f465204c45665be7))
+- Spec 2026.12.14.2: what a paid plan answers, with no plan named ([`6e175db`](https://github.com/internetdata/sdk-ruby/commit/6e175db4f4158483a0edf3e466234d149ec0afce))
+- Middleware: allow_bots sends the User-Agent of 2 more named crawlers ([`8fa713a`](https://github.com/internetdata/sdk-ruby/commit/8fa713a1c859c65425abeabbba979a10380fc321))
+- Spec 2026.12.14: an ISP proxy's medium confidence, reworded ([`f0939bf`](https://github.com/internetdata/sdk-ruby/commit/f0939bfbc7b5c077997712b1709c5ed8a268180f))
+- Middleware: allow_bots sends the User-Agent of 5 more named crawlers ([`c3d6460`](https://github.com/internetdata/sdk-ruby/commit/c3d64608dd9b7b2024de56c0e14901afb4f324cb))
+- README: plainer wording ([`88d4efb`](https://github.com/internetdata/sdk-ruby/commit/88d4efb4a28d9f54c73335e93073739fa1c00fe6))
+- Spec 2026.12.12.2: two response examples follow what the API answers ([`fb8e787`](https://github.com/internetdata/sdk-ruby/commit/fb8e7878718f6b4171d9940ebca02ca451d84be9))
+- Middleware: allow_bots sends the User-Agent of 4 more named crawlers ([`0fab97e`](https://github.com/internetdata/sdk-ruby/commit/0fab97e87442b7544c4d2fb178bbb75613e9ddb3))
+- Middleware: allow_bots sends the User-Agent of 7 more named crawlers ([`1e247e6`](https://github.com/internetdata/sdk-ruby/commit/1e247e6a6ef26d0308305ce3aea06bbc369beb86))
+
 ## 3.5.0 - 2026-12-11
 
 ### Features
