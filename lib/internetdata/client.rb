@@ -94,7 +94,7 @@ module InternetData
     # @param retries [Integer, nil] extra attempts, for THIS call only.
     # @param timeout [Numeric, nil] seconds each attempt may take, for THIS call only.
     # @param user_agent [String, nil] the `User-Agent` of the request you are
-    #   deciding on. With every field (a paid plan) the answer then carries
+    #   deciding on. On a paid plan that includes it the answer then carries
     #   {Result#user_agent}: the agent it names,
     #   and whether this address bears that out. An empty one is none. An answer
     #   with one is cached apart from the address's plain answer and from another
