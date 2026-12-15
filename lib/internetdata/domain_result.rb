@@ -5,11 +5,12 @@ module InternetData
   #
   # As with {Result}, an absent member is one your plan does not include, and
   # reads as `nil`, never as false: the basics are whether the domain is
-  # registered and which record types it has, and a paid plan adds the records
-  # themselves, the network announcing each address, the other domains on its
-  # first IPv4 address, the domains naming it their nameserver or mail server,
-  # its company, its organization's IP ranges, Disposable Domain, its home page
-  # and the domains redirecting or linking to it. Each flag has the three readers {Result}'s have:
+  # registered and which record types it has, and a paid plan adds more: the
+  # records themselves, the network announcing each address, the other domains
+  # on its first IPv4 address, the domains naming it their nameserver or mail
+  # server, its company, its organization's IP ranges, Disposable Domain, its
+  # home page and the domains redirecting or linking to it, each on a plan that
+  # includes it. Each flag has the three readers {Result}'s have:
   # `is_disposable`, `disposable?` and `included?(:is_disposable)`.
   class DomainResult
     include Answer
@@ -98,14 +99,14 @@ module InternetData
 
     # The network announcing each address in `dns.a` and then `dns.aaaa`, from
     # IP ASN, as wire hashes (`result.hosting.first['asn']['name']`); `[]` where
-    # it resolves to none. On a paid plan.
+    # it resolves to none. On a paid plan that includes it.
     def hosting
       @raw['hosting']
     end
 
     # From Reverse IP, as a wire hash: the other registered domains on its first
     # IPv4 address (`ip`), how many (`total`) and up to 10, the most popular
-    # first (`domains`). On a paid plan.
+    # first (`domains`). On a paid plan that includes it.
     def reverse_ip
       @raw['reverse_ip']
     end
@@ -124,8 +125,8 @@ module InternetData
     # `domains`), `ipv4`, `domains` (each of the organization's domains its
     # ranges are listed under, with its own `domain`, `total` and `ipv4`) and
     # `ranges`, each with a `domain` for the one it is listed under. `domains`
-    # and a range's `domain` are absent when the answer does not carry them.
-    # On a paid plan.
+    # and a range's `domain` are absent when the answer does not carry them. On
+    # a paid plan that includes it.
     def ip_ranges
       @raw['ip_ranges']
     end
@@ -137,40 +138,42 @@ module InternetData
 
     # What our crawl last read of its home page, as a wire hash: `url`, `title`,
     # `description`, `last_seen` and the external hosts it links to (`links`),
-    # each empty where it holds none. On a paid plan.
+    # each empty where it holds none. On a paid plan that includes it.
     def web
       @raw['web']
     end
 
     # The registered domains whose home page redirects to it, as a wire hash:
-    # how many (`total`) and up to 10, the most popular first (`domains`). On a paid plan.
+    # how many (`total`) and up to 10, the most popular first (`domains`). On a
+    # paid plan that includes it.
     def redirects
       @raw['redirects']
     end
 
     # The registered domains whose home page links to it, as a wire hash: how
-    # many (`total`) and up to 10, the most popular first (`domains`). On a paid plan.
+    # many (`total`) and up to 10, the most popular first (`domains`). On a paid
+    # plan that includes it.
     def backlinks
       @raw['backlinks']
     end
 
     # From Reverse NS, as a wire hash: the registered domains using it as their
     # nameserver, how many (`total`) and up to 10, the most popular first
-    # (`domains`). On a paid plan.
+    # (`domains`). On a paid plan that includes it.
     def reverse_ns
       @raw['reverse_ns']
     end
 
     # From Reverse MX, as a wire hash: the registered domains using it as their
     # mail server, how many (`total`) and up to 10, the most popular first
-    # (`domains`). On a paid plan.
+    # (`domains`). On a paid plan that includes it.
     def reverse_mx
       @raw['reverse_mx']
     end
 
     # The company IP Company names by the domain, else by its registrable
     # domain, as a wire hash: `name`, `domain`, `type` and `country`, each `''`
-    # where it names none. On a paid plan.
+    # where it names none. On a paid plan that includes it.
     def company
       @raw['company']
     end

@@ -23,7 +23,7 @@ Requires Ruby 3.3 or newer, and libcurl at runtime, which the `curl` package bri
 
 ## Usage
 
-**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup raises `quota_exceeded` until the quota resets ([below](#a-spent-quota)). The Data plan answers every field, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
+**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup raises `quota_exceeded` until the quota resets ([below](#a-spent-quota)). A paid plan answers more, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
 
 ```ruby
 require 'internetdata'
@@ -38,7 +38,7 @@ result.is_tor               # => false
 
 ### On a paid plan
 
-A paid plan answers every field: the VPN, proxy, hosting and CDN flags as well, the detail behind each flag, and an address's city, Whois, RWHOIS and reverse IP domains. The same call then carries them:
+A paid plan answers more: the VPN, proxy, hosting and CDN flags as well, the detail behind each flag, and an address's city, Whois, RWHOIS and reverse IP domains, each on a plan that includes it. The same call then carries them:
 
 ```ruby
 result = client.lookup('146.70.116.130')
@@ -92,8 +92,8 @@ Same answer `lookup` would give for that address, and the same cost against your
 
 ```ruby
 acct = client.my_entitlement
-acct.plan.key          # => "data_4"
-acct.plan.name         # => "Data", the name to show
+acct.plan.key          # => the plan's key, which never changes
+acct.plan.name         # => the name to show
 acct.usage.requests    # => 580
 acct.usage.window_end  # => when the quota resets
 ```
@@ -104,7 +104,7 @@ Show `plan.name` and compare against `plan.key`: a plan's name can change, and i
 
 ### Is that crawler who it says it is?
 
-Pass the `User-Agent` of the request you are deciding on, and on a paid plan the answer says whose agent it names and whether this address bears that out:
+Pass the `User-Agent` of the request you are deciding on, and on a paid plan that includes it the answer says whose agent it names and whether this address bears that out:
 
 ```ruby
 result = client.lookup('66.249.66.1', user_agent: request.user_agent)

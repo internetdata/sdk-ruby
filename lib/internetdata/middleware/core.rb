@@ -302,7 +302,7 @@ module InternetData
 
         report('allow_bots sends the request\'s User-Agent, but the answer carries no user_agent ' \
                'verdict, which your plan does not include, so no crawler is let through. A key on ' \
-               'a paid plan is answered one.')
+               'a paid plan that includes it is answered one.')
       end
 
       def report(message)

@@ -6,7 +6,7 @@ module InternetData
   # As with {Result}, an absent member is one your plan does not include, and
   # reads as `nil`, never as 0 or an empty string: the basics are the AS's
   # registration (`asn`, `name`, `country`, `registry`, `allocated`, `domain`),
-  # and a paid plan adds the rest. `whois` and `prefixes` are the wire values
+  # and a paid plan adds more. `whois` and `prefixes` are the wire values
   # with their original string keys, as are `reverse_asn` and the neighbor lists.
   class AsnResult
     include Answer
@@ -90,13 +90,13 @@ module InternetData
     end
 
     # Its rank in ASN Extended by customer cone, 1 the largest; 0 for an AS seen
-    # in no AS path. On a paid plan.
+    # in no AS path. On a paid plan that includes it.
     def rank
       @raw['rank']
     end
 
     # Whether it is one of the transit-free networks at the top of the
-    # hierarchy. On a paid plan.
+    # hierarchy. On a paid plan that includes it.
     def tier1
       @raw['tier1']
     end
@@ -106,39 +106,41 @@ module InternetData
       @raw['tier1'] == true
     end
 
-    # How many AS numbers it gets transit from. On a paid plan.
+    # How many AS numbers it gets transit from. On a paid plan that includes it.
     def num_upstreams
       @raw['num_upstreams']
     end
 
-    # Those AS numbers, ascending, up to 20000. On a paid plan.
+    # Those AS numbers, ascending, up to 20000. On a paid plan that includes it.
     def upstreams
       @raw['upstreams']
     end
 
     # How many AS numbers it exchanges its own and its customers' routes with.
-    # On a paid plan.
+    # On a paid plan that includes it.
     def num_peers
       @raw['num_peers']
     end
 
-    # Those AS numbers, ascending, up to 20000. On a paid plan.
+    # Those AS numbers, ascending, up to 20000. On a paid plan that includes it.
     def peers
       @raw['peers']
     end
 
-    # How many AS numbers it provides transit to. On a paid plan.
+    # How many AS numbers it provides transit to. On a paid plan that includes
+    # it.
     def num_downstreams
       @raw['num_downstreams']
     end
 
-    # Those AS numbers, ascending, up to 20000. On a paid plan.
+    # Those AS numbers, ascending, up to 20000. On a paid plan that includes it.
     def downstreams
       @raw['downstreams']
     end
 
     # How many registered domains it hosts (`total`) and the 10 most popular
-    # (`domains`), from Reverse ASN, with the wire's string keys. On a paid plan.
+    # (`domains`), from Reverse ASN, with the wire's string keys. On a paid plan
+    # that includes it.
     def reverse_asn
       @raw['reverse_asn']
     end

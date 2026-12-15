@@ -326,28 +326,28 @@ module InternetData
       @raw['relay']
     end
 
-    # Detail for `is_resproxy`. On a paid plan.
+    # Detail for `is_resproxy`. On a paid plan that includes it.
     def resproxy
       @raw['resproxy']
     end
 
-    # Detail for `is_dcproxy`. On a paid plan.
+    # Detail for `is_dcproxy`. On a paid plan that includes it.
     def dcproxy
       @raw['dcproxy']
     end
 
-    # Detail for `is_mobproxy`. On a paid plan.
+    # Detail for `is_mobproxy`. On a paid plan that includes it.
     def mobproxy
       @raw['mobproxy']
     end
 
     # Detail for `is_ispproxy`: `provider`, `provider_name`, `first_seen`,
-    # `last_seen` and `confidence`. On a paid plan.
+    # `last_seen` and `confidence`. On a paid plan that includes it.
     def ispproxy
       @raw['ispproxy']
     end
 
-    # Detail for `is_pubproxy`. On a paid plan.
+    # Detail for `is_pubproxy`. On a paid plan that includes it.
     def pubproxy
       @raw['pubproxy']
     end
@@ -419,7 +419,7 @@ module InternetData
     end
 
     # Who uses the address, from IP Company, as a wire hash, or nil when your
-    # plan does not include it. On a paid plan.
+    # plan does not include it. On a paid plan that includes it.
     def company
       @raw['company']
     end
@@ -431,24 +431,26 @@ module InternetData
     end
 
     # Where to report abuse, from IP Abuse Contact, as a wire hash, or nil when
-    # your plan does not include it. On a paid plan.
+    # your plan does not include it. On a paid plan that includes it.
     def abuse
       @raw['abuse']
     end
 
-    # IP Whois's most specific record covering the address. On a paid plan.
+    # IP Whois's most specific record covering the address. On a paid plan that
+    # includes it.
     def whois
       @raw['whois']
     end
 
-    # IP RWHOIS's most specific network covering the address. On a paid plan.
+    # IP RWHOIS's most specific network covering the address. On a paid plan
+    # that includes it.
     def rwhois
       @raw['rwhois']
     end
 
-    # How many domains Reverse IP finds on the address, and the 10 most
-    # popular, as `{'total' => n, 'domains' => [...]}`: `domains` is `[]` when
-    # none does. On a paid plan.
+    # How many domains Reverse IP finds on the address, and the 10 most popular,
+    # as `{'total' => n, 'domains' => [...]}`: `domains` is `[]` when none does.
+    # On a paid plan that includes it.
     def reverse_ip
       @raw['reverse_ip']
     end
