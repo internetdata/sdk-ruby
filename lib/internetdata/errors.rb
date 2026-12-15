@@ -114,14 +114,19 @@ module InternetData
 
     # The two APIs behind this host answer with different envelopes: the lookup
     # endpoints use `error`, the database endpoints `rc`. Both are read here so a
-    # caller never has to know which one they hit. An intermediary's HTML error
-    # page parses as neither and leaves the status to speak for itself.
+    # caller never has to know which one they hit. An `error` that is empty is no
+    # message, so the `rc` beside it is, and an `error` that says something wins
+    # over it. An intermediary's HTML error page parses as neither and leaves the
+    # status to speak for itself.
     def self.message_of(body)
       parsed = parse_body(body)
       return nil unless parsed.is_a?(Hash)
 
-      message = parsed['error'] || parsed['rc']
-      message.is_a?(String) && !message.empty? ? message : nil
+      %w[error rc].each do |key|
+        value = parsed[key]
+        return value if value.is_a?(String) && !value.empty?
+      end
+      nil
     end
 
     # A database refusal's `{"rc": "..."}` code; a lookup refusal carries none.
