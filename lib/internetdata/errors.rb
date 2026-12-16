@@ -36,7 +36,7 @@ module InternetData
     attr_reader :result
 
     # What a capped answer says, whatever the plan and whatever the figure.
-    CAPPED_MESSAGE = "this organization's lookups with every field are used up; this answer has the basics"
+    CAPPED_MESSAGE = "this organization's quota is used up; this answer has the basics"
 
     def initialize(kind, message, status: nil, rc: nil, retry_after_seconds: nil, result: nil)
       super(message)
