@@ -342,6 +342,11 @@ class ClientTest < Minitest::Test
   PLAN_OBJECTS = { 'company' => { 'name' => 'M247 LTD Vienna Infrastructure', 'domain' => 'm247.ro' },
                    'abuse' => { 'email' => 'abuse@m247.ro' } }.freeze
 
+  # A place with its point, as the API answers one.
+  PLACE = { 'category' => 'airport', 'name' => 'Heathrow Airport', 'brand' => 'Heathrow Airport Holdings',
+            'city' => 'West Drayton', 'country' => 'GB', 'iata' => 'LHR', 'confidence' => 'medium',
+            'latitude' => 51.4775, 'longitude' => -0.46139 }.freeze
+
   WRONG_TYPED = {
     'a flag of "yes"' => { 'is_tor' => 'yes' },
     'a flag of 1' => { 'is_vpn' => 1 },
@@ -369,6 +374,12 @@ class ClientTest < Minitest::Test
                       'last_seen' => '', 'last_usable' => '' },
     },
     'Web IP as an object' => { 'web' => {} },
+    'a place latitude of "x"' => { 'place' => PLACE.merge('latitude' => 'x') },
+    'a place longitude of "x"' => { 'place' => PLACE.merge('longitude' => 'x') },
+    'a place latitude of true' => { 'place' => PLACE.merge('latitude' => true) },
+    'a place category of 1' => { 'place' => PLACE.merge('category' => 1) },
+    'a place of "x"' => { 'place' => 'x' },
+    'is_place of "yes"' => { 'is_place' => 'yes' },
     'a location without its country' => { 'location' => OK_BODY['location'].except('country') },
     'a latitude of "1"' => { 'location' => OK_BODY['location'].merge('latitude' => '1') },
     'a hosted_domains total of "3"' => { 'hosted_domains' => { 'total' => '3' } },
@@ -656,6 +667,42 @@ class ClientTest < Minitest::Test
     assert_equal [false, {}, true], [bogon.is_ispproxy, bogon.ispproxy, bogon.included?('ispproxy')]
     assert_includes InternetData::Result::FLAGS, 'is_ispproxy'
     assert_includes InternetData::Result::DETAILS, 'ispproxy'
+  end
+
+  # place carries a point whose members the spec makes nullable: a null reads as absent, never 0, a number
+  # as the Float it is, and a point of another type is refused as any other member is. The free answer has
+  # neither is_place nor place, and a bogon's answer carries both, false and empty.
+  def test_is_place_and_place_read_a_point_a_null_point_and_nothing_on_a_free_answer
+    no_point = PLACE.merge('latitude' => nil, 'longitude' => nil)
+    stub_lookups('1.1.1.1' => { body: OK_BODY },
+                 '2.2.2.2' => { body: answer('2.2.2.2', 'is_place' => true, 'place' => PLACE) },
+                 '3.3.3.3' => { body: answer('3.3.3.3', 'is_place' => true, 'place' => no_point) },
+                 '4.4.4.4' => { body: answer('4.4.4.4', 'is_place' => false, 'place' => {}) })
+    client = InternetData::Client.new(cache: false)
+
+    free = client.lookup('1.1.1.1')
+    assert_equal [nil, nil, false, false, false], [free.is_place, free.place, free.included?('is_place'),
+                                                   free.included?('place'), free.place?]
+
+    numbers = client.lookup('2.2.2.2')
+    assert_equal [true, true, PLACE], [numbers.is_place, numbers.place?, numbers.place]
+    assert_instance_of Float, numbers.place['latitude']
+    assert_in_delta 51.4775, numbers.place['latitude']
+    assert_in_delta(-0.46139, numbers.place['longitude'])
+
+    null_point = client.lookup('3.3.3.3')
+    assert_equal [true, true, 'LHR'], [null_point.is_place, null_point.place?, null_point.place['iata']]
+    assert_nil null_point.place['latitude']
+    assert_nil null_point.place['longitude']
+    assert null_point.place.key?('latitude'), 'a null point is served, not dropped'
+
+    none = client.lookup('4.4.4.4')
+    assert_equal [false, false, {}], [none.is_place, none.place?, none.place]
+
+    bogon = client.lookup('10.0.0.1')
+    assert_equal [false, {}, true], [bogon.is_place, bogon.place, bogon.included?('place')]
+    assert_includes InternetData::Result::FLAGS, 'is_place'
+    assert_includes InternetData::Result::DETAILS, 'place'
   end
 
   # A detail object requires no member: an empty one is present and empty under

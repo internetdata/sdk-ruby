@@ -345,6 +345,37 @@ class MiddlewareTest < Minitest::Test
     assert_match(/does not include/, assert_raises(ArgumentError) { strict.evaluate(Req.new) }.message)
   end
 
+  PLACE = { 'category' => 'airport', 'name' => 'Heathrow Airport', 'brand' => 'Heathrow Airport Holdings',
+            'city' => 'West Drayton', 'country' => 'GB', 'iata' => 'LHR', 'confidence' => 'medium',
+            'latitude' => 51.4775, 'longitude' => -0.46139 }.freeze
+
+  # is_place and place.category are paid members: a condition on either blocks a served place from a public
+  # peer, with or without a point, passes a served false and an empty place, and on a free answer reports the
+  # plan gap and never blocks.
+  def test_a_condition_on_is_place_and_place_category_blocks_a_served_place_and_reports_a_plan_gap_on_a_free_answer
+    [{ 'is_place' => true }, { 'place' => { 'category' => 'airport' } }].each do |condition|
+      [PLACE, PLACE.merge('latitude' => nil, 'longitude' => nil)].each do |place|
+        client, = serving(PAID.merge('is_place' => true, 'place' => place))
+        decision = core(client: client, block_condition: condition).evaluate(Req.new({}, PUBLIC_IP))
+
+        assert decision.blocked?, "#{condition} on #{place['latitude'].inspect}"
+        assert_equal place, decision.result.place
+        assert_equal ['Heathrow Airport', true], [decision.result.place['name'], decision.result.place?]
+      end
+
+      client, = serving(PAID.merge('is_place' => false, 'place' => {}))
+      refute core(client: client, block_condition: condition).evaluate(Req.new).blocked?, condition.to_s
+
+      client, = serving(FREE)
+      warnings = []
+      free = core(client: client, block_condition: condition, on_warn: ->(m) { warnings << m }).evaluate(Req.new)
+
+      refute free.blocked?, condition.to_s
+      assert_equal 1, warnings.length, condition.to_s
+      assert_equal [condition.keys.first], InternetData::Middleware::Condition.missing_members(condition, free.result)
+    end
+  end
+
   # location is on every plan and its city is not, so a city condition on the
   # free answer can never fire: it is reported by its path, not passed over
   # because location itself was served.

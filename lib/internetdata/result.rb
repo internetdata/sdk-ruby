@@ -71,12 +71,12 @@ module InternetData
 
     FLAGS = %w[
       is_vpn is_tor is_relay is_resproxy is_dcproxy is_mobproxy is_ispproxy is_pubproxy is_hosting is_cdn is_bot
-      is_anycast is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent
+      is_place is_anycast is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent
     ].freeze
 
     # The detail object behind each flag that has one; `is_anycast` has none.
     DETAILS = %w[
-      vpn tor relay resproxy dcproxy mobproxy ispproxy pubproxy hosting cdn bot carrier satellite ssh smtp
+      vpn tor relay resproxy dcproxy mobproxy ispproxy pubproxy hosting cdn bot place carrier satellite ssh smtp
       dns_resolver bittorrent
     ].freeze
 
@@ -221,6 +221,18 @@ module InternetData
     # `is_bot` with an absent member read as false.
     def bot?
       @raw['is_bot'] == true
+    end
+
+    # Whether the address sits in a known place, such as an airport or a
+    # datacenter campus (IP Place), or nil when your plan does not include it. On
+    # a paid plan.
+    def is_place
+      @raw['is_place']
+    end
+
+    # `is_place` with an absent member read as false.
+    def place?
+      @raw['is_place'] == true
     end
 
     # Whether the address is announced from many places at once (Anycast IP).
@@ -368,6 +380,14 @@ module InternetData
     # (`verified`, `identity`, `verified_by`). On a paid plan.
     def bot
       @raw['bot']
+    end
+
+    # Detail for `is_place`: the place's `category`, `name`, `brand`, `city`,
+    # `country`, `iata` and `confidence`, and its point, `latitude` and
+    # `longitude`, which are nil when the place has no point. On a paid plan that
+    # includes it.
+    def place
+      @raw['place']
     end
 
     # Detail for `is_carrier`. On a paid plan.

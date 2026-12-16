@@ -49,6 +49,8 @@ result.location['city']      # => "Vienna", on a paid plan
 
 `is_ispproxy` and `ispproxy` are paid members too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy. `ispproxy` names the `provider`, the `first_seen` and `last_seen` days and a `confidence` of `high`, `medium` or `low`.
 
+`is_place` and `place` are paid members too, `is_place` on a paid plan and `place` on a paid plan that includes it: whether the address sits in a known place, such as an airport or a datacenter campus, and what `place` says about it, its `category`, `name`, `brand`, `city`, `country`, `iata` and `confidence`, and its point as `latitude` and `longitude`, each a number, or `nil` when the place has no point (`result.place['latitude']`).
+
 ### A spent quota
 
 The API answers a spent quota with a `429`, raised as an `InternetData::Error` of kind `:quota_exceeded` and never retried. An answer that carries `cap_reached` true (none does today) raises the same kind, with status 200 and the answer as `result`, so an integration never runs on without the fields it was built on. No client option turns it off, and catching it is how you carry on:
@@ -335,7 +337,7 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-The free plan's answer leaves out the VPN, proxy, hosting, CDN, bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and their detail (`bot` names the bot behind `is_bot`), the network's type, an address's company and its abuse contact, an address's city and the rest of its paid location, its Whois, RWHOIS and reverse IP domains (`reverse_ip`; `hosted_domains` is its deprecated twin, served beside it until a later major), and the paid members inside each shared object, such as `location['city']`. Every answer carries `cap_reached`, `false` today, and a true one would raise (above). A field is present when your plan includes it and `nil` when it does not, the flags, the network's type, `company` and `abuse` included, never `false`, `""` or `{}`. `nil` means "not in your plan"; `false` means "we checked, and no".
+The free plan's answer leaves out the VPN, proxy, hosting, CDN, bot, place, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and their detail (`bot` names the bot behind `is_bot`, `place` the place behind `is_place`), the network's type, an address's company and its abuse contact, an address's city and the rest of its paid location, its Whois, RWHOIS and reverse IP domains (`reverse_ip`; `hosted_domains` is its deprecated twin, served beside it until a later major), and the paid members inside each shared object, such as `location['city']`. Every answer carries `cap_reached`, `false` today, and a true one would raise (above). A field is present when your plan includes it and `nil` when it does not, the flags, the network's type, `company` and `abuse` included, never `false`, `""` or `{}`. `nil` means "not in your plan"; `false` means "we checked, and no".
 
 ```ruby
 result.vpn?                   # false when absent, for when you only want the flag
