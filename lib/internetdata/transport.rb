@@ -393,6 +393,7 @@ module InternetData
       'DnsResolverDetail' => [],
       'BitTorrentDetail' => [],
       'BotDetail' => [],
+      'PlaceDetail' => [],
       'UserAgentVerdict' => %i[agent kind verdict],
       'Location' => %i[continent continent_name country country_name timezone currency_code currency_name
                        currency_symbol flag_emoji flag_unicode],

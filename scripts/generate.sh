@@ -59,7 +59,7 @@ SELECT="${SELECT}:AbuseContact:Whois:Rwhois:ReverseIp:HostedDomains:AsnLookupRes
 SELECT="${SELECT}:DomainDns:DnsAddressRecord:DnsMxRecord:DnsNsRecord:DnsCnameRecord:DomainIpRanges"
 SELECT="${SELECT}:DomainIpRange:DomainIpRangesDomain:DisposableDetail:DomainHost:DomainReverseIp:CohostedDomains:DomainReverseNs:DomainReverseMx:DomainCompany"
 SELECT="${SELECT}:DomainWeb:DomainWebLinks:DomainRedirects"
-SELECT="${SELECT}:DomainBacklinks:BatchLookupError:BotDetail:UserAgentVerdict"
+SELECT="${SELECT}:DomainBacklinks:BatchLookupError:BotDetail:UserAgentVerdict:PlaceDetail"
 SELECT="${SELECT}:Entitlement:EntitlementApikey:EntitlementPlan:EntitlementUsage"
 SELECT="${SELECT},supportingFiles,apiTests=false,modelTests=false,apiDocs=false,modelDocs=false"
 
