@@ -2,6 +2,18 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.2 are described by their release commits.
 
+## 3.6.0 - 2026-12-16
+
+### Features
+
+- Read where an address is: is_place and place (IP Place) ([`575d408`](https://github.com/internetdata/sdk-ruby/commit/575d408d1a8387b6f5be6a0161558cf9b7ca5fbf))
+- Spec 2026.12.16: IP Place's is_place and place ([`d9b990b`](https://github.com/internetdata/sdk-ruby/commit/d9b990be8465767ed39d164a489c1091e5e45a99))
+
+### Fixes
+
+- A capped answer's error says the organization's quota is used up ([`10e7fec`](https://github.com/internetdata/sdk-ruby/commit/10e7fec9d611945d01b7b293ee1368ab48a2c1d0))
+- Middleware: allow_bots sends the User-Agent of 9 more named crawlers ([`fffe923`](https://github.com/internetdata/sdk-ruby/commit/fffe9238ae7498afed097f8740192e10ded54245))
+
 ## 3.5.1 - 2026-12-15
 
 ### Fixes
