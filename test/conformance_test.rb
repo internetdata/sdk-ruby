@@ -87,9 +87,7 @@ class ConformanceTest < Minitest::Test
     %w[10.0.0.1 ::1].each do |ip|
       result = InternetData::Client.new.lookup(ip)
 
-      served = { 'ip' => ip }.merge(shape['flagsFalse'].to_h { |f| [f, false] })
-                             .merge(shape['emptyObjects'].to_h { |f| [f, {}] }).merge(shape['answer'])
-      assert_equal served, result.raw, ip
+      assert_equal({ 'ip' => ip }.merge(shape['answer']), result.raw, ip)
       assert result.bogon?, ip
       shape['flagsFalse'].each do |flag|
         assert_equal false, result.public_send(flag), "#{flag} must be present and false"
