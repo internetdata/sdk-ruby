@@ -2,6 +2,18 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.2 are described by their release commits.
 
+## 3.6.1 - 2026-12-21
+
+### Fixes
+
+- Middleware: a NaN bound is refused when built ([`d2c3899`](https://github.com/internetdata/sdk-ruby/commit/d2c38993933e7ff14c633db486edde77e3edaa66))
+- Middleware: allow_bots sends the User-Agent of 6 more named crawlers ([`699cb25`](https://github.com/internetdata/sdk-ruby/commit/699cb2537ca46806e8a98cd27bd1b0a75f7521e0))
+- Middleware: allow_bots sends the User-Agent of 6 more named crawlers ([`28d3356`](https://github.com/internetdata/sdk-ruby/commit/28d3356314671eaec45a1ac255bf4fed7768628f))
+- Re-pin the spec to 2026.12.19: other_origins items are int64 ([`070d972`](https://github.com/internetdata/sdk-ruby/commit/070d972040b6b57ff67af28ad60681451a4f7021))
+- Middleware: allow_bots sends the User-Agent of 7 more named crawlers ([`513b339`](https://github.com/internetdata/sdk-ruby/commit/513b339c11e9f0f13caf975623c0c65f3f3e8f57))
+- Middleware: allow_bots sends the User-Agent of 2 more named crawlers ([`092a045`](https://github.com/internetdata/sdk-ruby/commit/092a0455c8bd72177f2faf2b09e5e90e9242a7df))
+- Middleware: allow_bots sends the User-Agent of 4 more named crawlers ([`575d65b`](https://github.com/internetdata/sdk-ruby/commit/575d65baad26d8fbf768b42510038a8694068b52))
+
 ## 3.6.0 - 2026-12-16
 
 ### Features
