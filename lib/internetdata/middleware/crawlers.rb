@@ -84,7 +84,7 @@ module InternetData
         'internetmeasurement',
         'jscrambler',
         'keenable-user',
-        'klaviyo/d',
+        'klaviyo/',
         'known agent/',
         'legalmonster',
         'linkcheck by siteimprove',
