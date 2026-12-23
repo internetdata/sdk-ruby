@@ -2,6 +2,20 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.2 are described by their release commits.
 
+## 3.6.2 - 2026-12-23
+
+### Fixes
+
+- Middleware: keep crawler agents for public addresses alone ([`843f509`](https://github.com/internetdata/sdk-ruby/commit/843f509eb2461e433f25d04bbca7229ab77761ba))
+- Middleware: the non-public address warning leaves the zone out ([`b893adb`](https://github.com/internetdata/sdk-ruby/commit/b893adbabb7d17593df1e0e924e73452e0409492))
+- Middleware: warn of a non-public client address once, whatever the address ([`3c68df8`](https://github.com/internetdata/sdk-ruby/commit/3c68df8d07505a880b1e5b5bb081c0dc3f289ed2))
+- Cache: one entry for every spelling of an IPv6 address ([`4133940`](https://github.com/internetdata/sdk-ruby/commit/4133940a58d4909f0a02736640ebe79091fc5aaa))
+- Read a zoned address such as fe80::1%br-lan as the bogon it is ([`38591f8`](https://github.com/internetdata/sdk-ruby/commit/38591f8220452ca88bc383b34db7f42c7eea9966))
+- Spec 2026.12.22.2: a spent quota, and is_tor as any Tor node ([`950e256`](https://github.com/internetdata/sdk-ruby/commit/950e256fe3e4644b23b9e643692363f5f50f404a))
+- Middleware: allow_bots sends the User-Agent of 14 more named crawlers ([`b278863`](https://github.com/internetdata/sdk-ruby/commit/b278863fb5d5b5f9359e714eaacd8fd36ca1c7f7))
+- Spec 2026.12.22: the 429 for a day's keyless lookups, and how sure a confidence is ([`5c5374e`](https://github.com/internetdata/sdk-ruby/commit/5c5374e4e224ad226d6ba0616502cd5a31ef7038))
+- Middleware: allow_bots sends the User-Agent of Klaviyo's crawler ([`db3dbaa`](https://github.com/internetdata/sdk-ruby/commit/db3dbaa76482108506c371e45f6a83f6788bde22))
+
 ## 3.6.1 - 2026-12-21
 
 ### Fixes
