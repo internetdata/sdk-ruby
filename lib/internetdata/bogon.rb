@@ -48,16 +48,37 @@ module InternetData
       addr&.ipv4_mapped? ? addr.native.to_s : ip
     end
 
-    # The address a lookup of `ip` sends: the IPv4 one an IPv4-mapped address
-    # carries, and anything else as given. So is a zoned bogon, whose answer
-    # carries that text, whatever it maps.
+    # The address `ip` stands for, as the text a lookup caches, shares a request on
+    # and sends: an IPv4-mapped address as the IPv4 address it carries, and any
+    # other IPv6 address in its canonical text (RFC 5952: lowercase, no leading
+    # zeros, the first longest run of two or more zero groups as `::`), since each
+    # spelling of one address would be an entry and a request of its own. An IPv4
+    # address, an address with a zone or in brackets and a string that is no
+    # address are as given. So is a bogon, whose answer carries that text, bar an
+    # IPv4-mapped one with no zone.
+    #
+    # `IPAddr#to_s` writes the canonical text. Its one departure is `::a:b` and
+    # `::ffff:a:b` with a dotted tail, and those are a bogon and a mapped address.
     #
     # @api private
     def carried(ip)
       return ip if ip.to_s.include?('%') && bogon?(ip)
 
-      unmapped(ip)
+      text = unmapped(ip)
+      return text unless text.is_a?(String) && text.include?(':') && text.match?(PLAIN_ADDRESS)
+
+      addr = parse(text)
+      return text unless addr&.ipv6?
+
+      # Judged only where the two differ: bogon? tests every range, and an
+      # address is usually canonical already.
+      canonical = addr.to_s
+      canonical == text || bogon?(text) ? text : canonical
     end
+
+    # What an address is written with, bar a zone or brackets IPAddr also reads.
+    PLAIN_ADDRESS = /\A[\h:.]+\z/
+    private_constant :PLAIN_ADDRESS
 
     # The answer a bogon gets, in the shape the API answers one on a paid plan:
     # every flag present and false, every detail present and empty, the objects
