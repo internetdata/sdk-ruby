@@ -8,12 +8,11 @@ module InternetData
   #
   # `:rate_limited` and `:quota_exceeded` both arrive as HTTP 429 and are NOT the
   # same thing. A rate limit is the API protecting itself and carries
-  # `Retry-After`; retrying works. A spent allowance carries no such header: the
-  # organization's quota, or a paid plan's overage cap, where retrying will not
-  # help until it resets or the organization turns on overage or raises the cap,
-  # or, with no key, the address's lookups for the UTC day, which are used up
-  # until 00:00 UTC while a free key answers. The header is the only thing that
-  # distinguishes the two kinds.
+  # `Retry-After`; retrying works. A spent quota carries no such header: the
+  # organization's, or with no key the address's own, which a free key answers
+  # past. Retrying will not help until it resets, or until the organization turns
+  # on overage or raises a paid plan's overage cap. The header is the only thing
+  # that distinguishes the two kinds.
   #
   # A second `:quota_exceeded` is an answer rather than a failure: a 200 whose
   # `cap_reached` is true (none is today). {Error#result} holds that answer; its

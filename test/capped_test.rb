@@ -33,7 +33,7 @@ class CappedTest < Minitest::Test
     assert_equal 'AT', error.result.location['country'], 'the basics are still there to read'
   end
 
-  # Retries are on, and a spent allowance is not a transient failure: one request.
+  # Retries are on, and a spent quota is not a transient failure: one request.
   def test_a_capped_answer_is_never_retried_and_no_client_option_turns_the_raise_off
     calls = stub_lookups(CAPPED_IP => { body: CAPPED })
     client = InternetData::Client.new(api_key: API_KEY, retries: 5)

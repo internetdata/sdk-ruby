@@ -53,7 +53,7 @@ result.location['city']      # => "Vienna", on a paid plan
 
 ### A spent quota
 
-The API answers a spent quota with a `429`, raised as an `InternetData::Error` of kind `:quota_exceeded` and never retried. An answer that carries `cap_reached` true (none does today) raises the same kind, with status 200 and the answer as `result`, so an integration never runs on without the fields it was built on. No client option turns it off, and catching it is how you carry on:
+The API answers a spent quota with a `429`: the organization's, or with no key the address's own. It is raised as an `InternetData::Error` of kind `:quota_exceeded` and never retried. An answer that carries `cap_reached` true (none does today) raises the same kind, with status 200 and the answer as `result`, so an integration never runs on without the fields it was built on. No client option turns it off, and catching it is how you carry on:
 
 ```ruby
 begin
@@ -288,7 +288,7 @@ end
 
 `kind` is one of `:bad_request`, `:unauthorized`, `:forbidden`, `:rate_limited`, `:quota_exceeded`, `:server_error` or `:network`. A lookup's `message` is the API's own words; a database call's refusal also carries `rc`, the API's result code, such as `NOT_LICENSED` or `LICENSE_EXPIRED`.
 
-Note that `:rate_limited` and `:quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a 429 without `Retry-After` is `:quota_exceeded`: the organization's quota is spent (or a paid key's overage cap is reached), and it lasts until the quota resets, so the library never retries it. Something in between, such as a proxy, may send one too. A `:rate_limited` call waits the `Retry-After` the API sent, or its own backoff from 250 ms when that's past about 24.8 days.
+Note that `:rate_limited` and `:quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a 429 without `Retry-After` is `:quota_exceeded`: a spent quota, the organization's (or a paid key's overage cap), or with no key the address's own. It lasts until the quota resets, so the library never retries it. Something in between, such as a proxy, may send one too. A `:rate_limited` call waits the `Retry-After` the API sent, or its own backoff from 250 ms when that's past about 24.8 days.
 
 ### Sign in with OAuth (device flow)
 

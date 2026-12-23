@@ -254,7 +254,7 @@ class ConformanceTest < Minitest::Test
   end
 
   # A per-entry failure carries no headers, so its 429 can only be a spent
-  # allowance, and a 500 is the server's; neither is retried per entry, because
+  # quota, and a 500 is the server's; neither is retried per entry, because
   # retries belong to the call and the call succeeded.
   def test_an_entry_error_is_classified_by_its_status
     c = corpus_batch('an-entry-error-is-classified-by-its-status')
@@ -273,7 +273,7 @@ class ConformanceTest < Minitest::Test
     assert_equal c['expect']['httpRequests'], calls.length
   end
 
-  # An entry past its organization's allowance is that entry's `quota_exceeded`,
+  # An entry past its organization's quota is that entry's `quota_exceeded`,
   # carrying its answer, and the batch returns the rest: fresh, and again from
   # the cache, where the second batch sends nothing.
   def test_a_capped_entry_raises_and_the_batch_returns_fresh_and_from_the_cache

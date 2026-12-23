@@ -111,7 +111,7 @@ module InternetData
       @raw['is_vpn'] == true
     end
 
-    # Whether the address is a Tor exit (Tor IP). Every answer.
+    # Whether the address is a Tor node (Tor IP). Every answer.
     def is_tor
       @raw['is_tor']
     end

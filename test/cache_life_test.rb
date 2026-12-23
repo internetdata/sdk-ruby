@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# A capped answer, one whose cap_reached is true, ends with a new UTC day or a
+# A capped answer, one whose cap_reached is true, ends with a reset quota or a
 # raised cap, so it is cached for a minute at most rather than for the client's
 # TTL, and each hit raises again.
 
