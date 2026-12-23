@@ -335,6 +335,22 @@ class MiddlewareTest < Minitest::Test
     assert_empty calls
   end
 
+  # A zone may hold any text, and a visitor may have written it into a header: the
+  # corpus's, then one of letters and digits alone, which IPAddr reads too.
+  def test_corpus_the_warning_names_a_zoned_address_without_its_zone
+    zoned = MIDDLEWARE['bogonWarning']['zoned']
+    [zoned['ip'], 'fe80::1%forged_log_text'].each do |ip|
+      warnings = []
+      core(ip_selector: ->(_r) { ip }, on_warn: ->(m) { warnings << m }).evaluate(Req.new)
+
+      assert_equal 1, warnings.length, ip
+      assert_includes warnings.first, "resolved the client address as #{zoned['names']},"
+      refute_includes warnings.first, '%'
+      refute_includes warnings.first, 'forged'
+      refute_match(/[[:cntrl:]]/, warnings.first)
+    end
+  end
+
   def test_a_missing_member_warns_once_or_raises_on_request
     client, = serving(FREE)
     warnings = []
