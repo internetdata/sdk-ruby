@@ -174,8 +174,7 @@ module InternetData
           )
         end
 
-        # A bogon is answered locally, so nothing is sent for it.
-        claim = @allow_bots && !Bogon.bogon?(ip) ? claim_agent(ip, request) : nil
+        claim = @allow_bots ? claim_agent(ip, request) : nil
         agent = claim&.agent
         begin
           result = @client.lookup(ip, retries: @retries, **(agent ? { user_agent: agent } : {}))
@@ -247,13 +246,16 @@ module InternetData
       end
 
       # What this request's agent comes to: nil when it names no crawler (or sent
-      # none), else a claim whose agent is the one to send, or nil past the
-      # address's bound, which every spelling of the address shares.
+      # none) or its address is not public, else a claim whose agent is the one to
+      # send, or nil past the address's bound, which every spelling of it shares.
       def claim_agent(ip, request)
         agent = @user_agent_of.call(request)
         return nil unless agent.is_a?(String) && !agent.empty? && Middleware.names_crawler?(agent)
 
-        Claim.new(@agents.admit(Bogon.carried(ip), agent))
+        # Nothing is remembered for a bogon, a zoned address or text that is none:
+        # an agent is sent only for a public address, under its one text.
+        address = Bogon.public_address(ip)
+        address && Claim.new(@agents.admit(address, agent))
       end
 
       def decide(ip, result, claim)
@@ -334,9 +336,10 @@ module InternetData
     # than MAX_AGENTS_PER_ADDRESS of them in an hour sends none past those, so a
     # visitor inventing an agent per request spends at most that many lookups.
     #
-    # An agent is kept as its digest, so what an address costs in memory is
-    # bounded whatever length of header it sends. Adding one changes the stored
-    # list in place, which leaves the address's hour running from its first.
+    # An address is kept as its canonical text and an agent as its digest, so what
+    # one costs in memory is bounded whatever length of header it sends. Adding an
+    # agent changes the stored list in place, which leaves the address's hour
+    # running from its first.
     class CrawlerAgents
       def initialize
         @seen = LruRedux::TTL::Cache.new(AGENTS_MAX_ADDRESSES, AGENTS_TTL)

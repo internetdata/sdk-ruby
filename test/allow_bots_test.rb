@@ -166,6 +166,44 @@ class AllowBotsTest < Minitest::Test
     assert_match(/not a public address/, warnings.first)
   end
 
+  # What is remembered for an address is its own canonical text, and only for a public one, so
+  # neither text a visitor varies without limit nor a new zone or spelling earns new room.
+  def test_agents_are_held_for_public_addresses_alone_however_long_the_text
+    Typhoeus.stub(/./).and_return(Typhoeus::Response.new(code: 400, body: '{"error":"not an address"}'))
+    subject = InternetData::Middleware::Core.new(
+      SELECTORS.default, SELECTORS.user_agent,
+      client: InternetData::Client.new(cache: false, retries: 0), allow_bots: true, on_warn: ->(_) {}
+    )
+    long = 'z' * 8000
+
+    2000.times do |n|
+      ip = ["no address #{n} #{long}", "2606:4700:4700::1111%#{long}#{n}", "fe80::1%#{long}#{n}"][n % 3]
+      subject.evaluate(Req.new({ 'User-Agent' => GOOGLEBOT }, ip))
+    end
+
+    seen = subject.instance_variable_get(:@agents).instance_variable_get(:@seen)
+    assert_equal 0, seen.count
+  ensure
+    Typhoeus::Expectation.clear
+  end
+
+  def test_a_new_zone_or_spelling_earns_no_agents_of_its_own
+    subject = core(allow_bots: true)
+    zoned = Array.new(5) { |n| "2001:4860:4801:10::1%#{n}" }
+    spellings = ['2001:4860:4801:0010:0000:0000:0000:0001', '2001:4860:4801:10::1', '2001:4860:4801:10:0:0:0:1',
+                 '2001:4860:4801:10::0001', '2001:4860:4801:010::1']
+
+    zoned.each_with_index { |ip, n| subject.evaluate(examplebot(n, ip)) }
+    assert_equal [nil] * 5, agents_sent, 'a zoned address is sent with no agent'
+
+    @queries.clear
+    spellings.each_with_index { |ip, n| subject.evaluate(examplebot(n, ip)) }
+
+    assert_equal [agent_sent(0), agent_sent(1), agent_sent(2), agent_sent(3), nil], agents_sent
+    seen = subject.instance_variable_get(:@agents).instance_variable_get(:@seen)
+    assert_equal ['2001:4860:4801:10::1'], seen.to_a.map(&:first)
+  end
+
   def test_the_default_reader_takes_a_rack_style_requests_user_agent
     request = Struct.new(:user_agent, :ip).new(GOOGLEBOT, PEER)
     client = InternetData::Client.new(base_url: @server.base_url, cache: false, retries: 0)

@@ -76,6 +76,19 @@ module InternetData
       canonical == text || bogon?(text) ? text : canonical
     end
 
+    # The one text a public address is counted under, whatever its spelling, or nil
+    # for a bogon, an address with a zone and a string that is no address.
+    #
+    # @api private
+    def public_address(ip)
+      return nil if ip.include?('%')
+
+      text = carried(ip)
+      return nil unless text.match?(PLAIN_ADDRESS) && parse(text) && !bogon?(text)
+
+      text
+    end
+
     # What an address is written with, bar a zone or brackets IPAddr also reads.
     PLAIN_ADDRESS = /\A[\h:.]+\z/
     private_constant :PLAIN_ADDRESS
