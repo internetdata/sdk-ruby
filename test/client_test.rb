@@ -139,6 +139,19 @@ class ClientTest < Minitest::Test
     assert_empty calls
   end
 
+  # A prefix is no address, with a zone or without: the zone is cut from an address alone.
+  def test_a_prefix_with_a_zone_is_no_address
+    calls = stub_lookups({})
+    client = InternetData::Client.new(retries: 0)
+
+    ['fe80::1%eth0/64', '2606:4700::%eth0/32'].each do |ip|
+      refute InternetData.bogon?(ip), ip
+      error = assert_raises(InternetData::Error) { client.lookup(ip) }
+      assert_equal :bad_request, error.kind, ip
+    end
+    assert_empty calls
+  end
+
   # A zone makes no address a bogon: a public one is sent as passed, which the API refuses.
   def test_a_zoned_public_address_is_sent_as_passed
     calls = stub_lookups({})
