@@ -236,9 +236,9 @@ module InternetData
       agents = {}
       asked.each do |ip|
         agent = Transport.checked_user_agent(user_agents&.[](ip))
-        agents[Bogon.unmapped(ip)] ||= agent unless agent.nil?
+        agents[Bogon.carried(ip)] ||= agent unless agent.nil?
       end
-      addresses = asked.map { |ip| Bogon.unmapped(ip) }.uniq
+      addresses = asked.map { |ip| Bogon.carried(ip) }.uniq
       answers = {}
       pending = []
 
@@ -270,7 +270,7 @@ module InternetData
 
       # Reinstated in input order: a hydra settles in completion order, and a
       # caller iterating the hash should see what they passed in.
-      asked.to_h { |ip| [ip, entry_of(answers[Bogon.unmapped(ip)])] }
+      asked.to_h { |ip| [ip, entry_of(answers[Bogon.carried(ip)])] }
     end
 
     private
@@ -291,7 +291,7 @@ module InternetData
       Retries.checked_count(retries) unless retries.nil?
       agent = Transport.checked_user_agent(user_agent)
       # Judged, cached and sent as the IPv4 address it carries, if it is mapped.
-      ip = Bogon.unmapped(ip)
+      ip = Bogon.carried(ip)
       # The API answers an AS or a domain at this path too, as an answer this call
       # cannot read, so one is refused unsent rather than retried as unreadable.
       unless Bogon.address?(ip)

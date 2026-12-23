@@ -22,18 +22,19 @@ module InternetData
     # Whether an address is a bogon: private, loopback, link-local,
     # documentation, multicast or otherwise not routable on the public internet,
     # including the IPv6 equivalents and the 6to4 and Teredo ranges that wrap
-    # them.
+    # them. An IPv6 address is judged without its zone (`fe80::1%eth0`).
     def bogon?(ip)
-      addr = parse(ip)
+      addr = parse(unzoned(ip.to_s))
       return false if addr.nil?
 
       addr = addr.native if addr.ipv4_mapped?
       (addr.ipv4? ? v4 : v6).any? { |range| range.include?(addr) }
     end
 
-    # Whether `ip` reads as one IP address; a prefix is not one.
+    # Whether `ip` reads as one IP address, an IPv6 one with a zone included; a
+    # prefix is not one.
     def address?(ip)
-      !parse(ip).nil?
+      !parse(unzoned(ip.to_s)).nil?
     end
 
     # The IPv4 address an IPv4-mapped IPv6 address (::ffff:a.b.c.d, in any
@@ -45,6 +46,17 @@ module InternetData
     def unmapped(ip)
       addr = ip.to_s.include?(':') ? parse(ip) : nil
       addr&.ipv4_mapped? ? addr.native.to_s : ip
+    end
+
+    # The address a lookup of `ip` sends: the IPv4 one an IPv4-mapped address
+    # carries, and anything else as given. So is a zoned bogon, whose answer
+    # carries that text, whatever it maps.
+    #
+    # @api private
+    def carried(ip)
+      return ip if ip.to_s.include?('%') && bogon?(ip)
+
+      unmapped(ip)
     end
 
     # The answer a bogon gets, in the shape the API answers one on a paid plan:
@@ -86,6 +98,19 @@ module InternetData
       IPAddr.new(text)
     rescue IPAddr::Error
       nil
+    end
+
+    # `text` without its zone, which names the interface a link-local peer came
+    # through and is no part of the address. Cut here, since IPAddr reads a zone of
+    # letters, digits and `_` alone, and an interface can be `br-lan` or
+    # `eth0.100`. A `]` closing a bracketed address stays.
+    #
+    # @api private
+    def unzoned(text)
+      at = text.index('%')
+      return text if at.nil? || at == text.length - 1 || !text[0, at].include?(':')
+
+      text.start_with?('[') && text.end_with?(']') ? "#{text[0, at]}]" : text[0, at]
     end
 
     private_class_method :empty, :v4, :v6, :parse

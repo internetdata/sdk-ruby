@@ -120,6 +120,38 @@ class ClientTest < Minitest::Test
            'a bogon answer carries the widest shape whatever the plan'
   end
 
+  # A zone names the interface a link-local peer came through and is no part of the address.
+  # IPAddr alone refuses `br-lan` and `eth0.100`, and the API refuses any zone.
+  def test_a_zoned_bogon_is_answered_locally_under_the_text_as_passed
+    calls = stub_lookups({})
+    client = InternetData::Client.new
+    zoned = ['fe80::1%eth0', 'fe80::1%br-lan', 'fe80::1%eth0.100', '::ffff:10.0.0.1%eth0', '[fe80::1%br-lan]']
+
+    zoned.each do |ip|
+      result = client.lookup(ip)
+      assert result.bogon?, ip
+      assert_equal ip, result.ip
+    end
+    batched = client.lookup_batch(zoned)
+
+    assert_equal zoned, batched.keys
+    assert_equal zoned, batched.values.map(&:ip)
+    assert_empty calls
+  end
+
+  # A zone makes no address a bogon: a public one is sent as passed, which the API refuses.
+  def test_a_zoned_public_address_is_sent_as_passed
+    calls = stub_lookups({})
+    client = InternetData::Client.new(retries: 0)
+    zoned = ['2606:4700:4700::1111%eth0', '2606:4700:4700::1111%br-lan']
+
+    zoned.each do |ip|
+      error = assert_raises(InternetData::Error) { client.lookup(ip) }
+      assert_equal 400, error.status, ip
+    end
+    assert_equal zoned.map { |ip| "#{BASE_URL}/#{CGI.escape(ip)}" }, calls
+  end
+
   def test_a_result_is_frozen_so_a_cached_answer_cannot_be_poisoned
     body = answer('146.70.116.130', 'is_vpn' => true,
                                     'vpn' => { 'provider' => 'mullvad', 'provider_name' => 'Mullvad',
@@ -150,7 +182,7 @@ class ClientTest < Minitest::Test
 
     error = assert_raises(InternetData::Error) { client.lookup('1.1.1.1') }
     assert_equal :quota_exceeded, error.kind
-    assert_equal 1, calls.length, 'a spent allowance must not be hammered'
+    assert_equal 1, calls.length, 'a spent quota must not be hammered'
   end
 
   def test_a_429_carrying_retry_after_is_retried
