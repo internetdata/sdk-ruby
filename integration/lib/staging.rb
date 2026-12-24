@@ -22,14 +22,13 @@ module Staging
   # API host.
   LOOKUPS_SINCE = Gem::Version.new('2.10.0')
 
-  # The credential is a read-only console key for one org, licensed to a couple
-  # of the smallest published databases, so a run may download everything it is
-  # entitled to and still move a few kilobytes.
+  # The credential is a read-only console key for one organization.
   SECRET = 'INTERNETDATA_STAGING_KEY'
 
   # Every transfer is budgeted against `metadata`'s published size BEFORE it
-  # starts. The licensed databases are under 4 KB; published ones reach 5.34 GiB,
-  # so a mistyped ID is the difference between a free run and a very slow one.
+  # starts, and a file past this is not moved: either the suite is pointed
+  # somewhere unintended or the dataset has outgrown CI. Published ones reach
+  # several GiB.
   SIZE_CEILING = 8 * 1024 * 1024
 
   module_function

@@ -202,7 +202,7 @@ class DatabaseTest < Minitest::Test
     refute error.retryable?
   end
 
-  # Today every endpoint is licensed, so a keyless client only ever gets a 401.
+  # Every database endpoint is licensed, so a keyless client gets a 401 from each.
   # It still has to BUILD and to send no credential at all: the generated
   # Configuration applies its schemes whatever they hold, so without the
   # `auth_settings` gate this sends `Authorization: Bearer ` and `?apikey=` -

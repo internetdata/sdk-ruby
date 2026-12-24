@@ -9,14 +9,20 @@ module InternetData
     # back. Symbol and string keys both work.
     #
     #   { location: { country: %w[CU IR KP] } }
-    #   { asn: { type: 'hosting' } }
-    #   { is_resproxy: true, resproxy: { hits: { gte: 5 } } }
+    #   { asn: { asn: 200_000..220_000 } }
+    #   { is_dcproxy: true, dcproxy: { hits: { gte: 5 } } }
     #   { is_vpn: true, vpn: { provider: 'nordvpn' } }
-    #   [{ is_tor: true }, { is_resproxy: true }]   # a list is OR
+    #   [{ is_vpn: true }, { is_tor: true }]   # a list is OR
     #
-    # A value may be a scalar (equality, strings without regard to case), an
-    # Array meaning any-of, a Hash of `gte`/`gt`/`lte`/`lt` bounding a number,
-    # or a nested condition. Against a member the answer holds as a list
+    # A rule on residential proxies or hosting also refuses people on iCloud
+    # Private Relay, Apple's service for iPhone and Mac users, whose addresses are
+    # often seen as both: check `is_relay` first in your own code rather than
+    # block on either here. A `false` in a condition is ignored, so no condition
+    # can leave them out.
+    #
+    # A value may be a scalar (equality, strings without regard to case, and a
+    # Symbol as its name), a Range covering a number, an Array meaning any-of, a
+    # Hash of `gte`/`gt`/`lte`/`lt` bounding a number, or a nested condition. Against a member the answer holds as a list
     # (`pubproxy.protocols`, the `web` rows) a term matches when any element
     # does, and every member of a nested condition must match the same element:
     #

@@ -44,10 +44,9 @@ SELECT="${SELECT}:DbChecksums:Download:Error:DatabaseList:DownloadList:DatabaseC
 # automatically - leave them out and the deserializer const_gets a class that
 # was never written.
 SELECT="${SELECT}:DatabaseFormat:Standing"
-# The three answers client.oauth returns. The Authorization API and the IAM tags
-# are NOT selected: every generated class is public here, and VPNDetection's
-# AuthorizationWireApi is public by accident and deprecated for exactly that, so
-# this gem never ships one. client.oauth builds its own requests.
+# The four answers client.oauth returns. The Authorization API and the IAM tags
+# are NOT selected: every generated class is public here, so this gem never ships
+# a wire class for them. client.oauth builds its own requests.
 SELECT="${SELECT}:OauthMetadata:DeviceAuthorization:TokenResponse:ClientRegistration"
 # What the lookups read: each answer and every schema it reaches, which the
 # client checks a served answer against, the batch's entry error, and the

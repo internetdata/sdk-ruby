@@ -185,12 +185,17 @@ class DatabaseTest < Minitest::Test
     Staging.licensed(catalog).each { |database| database.versions.each { |v| yield v } }
   end
 
+  # The first licensed version whose file fits the budget: every organization holds the Open
+  # databases, and a license to a large family would otherwise be pulled twice a run.
   def first_licensed_version
-    Staging.licensed(catalog).first&.versions&.last ||
-      flunk('the CI credential licenses nothing to download')
+    self.class.first_version ||= Staging.licensed(catalog).lazy.map { |database| database.versions.last }.find do |version|
+      size = client.database.metadata(version.id).size[version.formats.first]
+      !size.nil? && size <= Staging::SIZE_CEILING
+    end
+    self.class.first_version || flunk("the CI credential licenses nothing within #{Staging::SIZE_CEILING} bytes")
   end
 
   class << self
-    attr_accessor :catalog
+    attr_accessor :catalog, :first_version
   end
 end

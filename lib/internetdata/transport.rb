@@ -84,7 +84,7 @@ module InternetData
 
     # The generated Configuration applies a security scheme whatever it holds, so
     # a keyless client would send `Authorization: Bearer ` - an empty credential,
-    # which the API answers 401 to rather than treating as no credential at all.
+    # which nobody gave, though the API reads it as none.
     # That is also exactly what an unset `${{ secrets.X }}` interpolates to.
 
     class Config < Configuration
@@ -112,10 +112,8 @@ module InternetData
       #
       # The generated settings list every scheme the spec declares - including
       # `?apikey=`, which is there for curl users - and Ruby's client applies
-      # ALL of them, so `super` put the key in the URL as well as the header,
-      # where it lands in every access log between here and the API. The sibling
-      # brand's transport has always narrowed it this way; this one did not, and
-      # its own test caught it.
+      # ALL of them, so `super` put an empty `?apikey=` in every database call's
+      # URL, and `Bearer ` with nothing behind it on a keyless call.
       #
       # A key of blanks alone is no key: unstripped, `'   '` or a tab went out
       # as `Authorization: Bearer` and the blank (2.6.0, measured 2026-10-09).

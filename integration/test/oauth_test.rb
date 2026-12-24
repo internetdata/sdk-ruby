@@ -8,7 +8,7 @@
 require_relative '../lib/staging'
 
 class OauthTest < Minitest::Test
-  # The one client ID the server holds, already public in the CLI's source.
+  # A client the server registers, already public in the CLI's source.
   CLIENT_ID = 'internetdata-cli'
   SINCE = Gem::Version.new('2.3.0')
   # The console's device page. The authorization server is the apex here, so a

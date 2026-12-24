@@ -20,8 +20,10 @@ module InternetData
   #
   # A program on the person's own machine starts a device sign-in, shows them a
   # code to approve in their browser, and waits for the tokens, which can carry
-  # one of their API keys so nobody pastes a key by hand. Only a registered
-  # client ID works; they are issued on request from support@internetdata.io.
+  # one of their API keys so nobody pastes a key by hand. Only a client InternetData
+  # registered, such as its CLI, can use the device flow; any other app uses the
+  # authorization code flow, and its client ID is the https URL of a client
+  # metadata document it serves, or the ID that registering returns.
   #
   # No request made here carries the API key this client was built with, and a
   # client built without one works exactly the same. Every method that makes a
