@@ -42,6 +42,17 @@ module InternetData
             "timeout must be a number of seconds from 0 (no bound) to #{LONGEST_TIMEOUT}, not #{timeout.inspect}"
     end
 
+    # `base_url` parsed, once it is an http or https URL naming a host. Refused
+    # where it is set: a URL without a scheme raised a raw NoMethodError.
+    def self.checked_base_url(base_url)
+      uri = URI.parse(base_url.to_s)
+      return uri if uri.is_a?(URI::HTTP) && !uri.host.to_s.empty?
+
+      raise ArgumentError, "base_url must be an http(s) URL, not #{base_url.inspect}"
+    rescue URI::InvalidURIError
+      raise ArgumentError, "base_url must be an http(s) URL, not #{base_url.inspect}"
+    end
+
     # `api_key` without the blanks around it, nil for blanks alone. A control
     # character is refused where it is set, and the key is left out of the
     # message: a CR or LF failed every call with Ethon's raw InvalidValue, whose
@@ -63,7 +74,7 @@ module InternetData
     class Config < Configuration
       def initialize(api_key: nil, base_url: DEFAULT_BASE_URL, timeout: DEFAULT_TIMEOUT)
         super()
-        uri = URI.parse(base_url)
+        uri = Transport.checked_base_url(base_url.nil? ? DEFAULT_BASE_URL : base_url)
         self.scheme = uri.scheme
         self.host = uri.port == uri.default_port ? uri.host : "#{uri.host}:#{uri.port}"
         self.base_path = uri.path
@@ -72,7 +83,8 @@ module InternetData
         # emitted would otherwise be sent to whatever base URL the client has.
         self.ignore_operation_servers = true
         self.access_token = Transport.checked_key(api_key)
-        self.timeout = timeout.nil? ? nil : Transport.checked_timeout(timeout)
+        # nil is unset, as it is on every call: the default, never no bound. 0 is curl's no bound.
+        self.timeout = timeout.nil? ? DEFAULT_TIMEOUT : Transport.checked_timeout(timeout)
       end
 
       # ONLY the bearer scheme, never `super`.

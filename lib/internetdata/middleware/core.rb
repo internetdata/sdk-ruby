@@ -160,25 +160,25 @@ module InternetData
       def initialize(default_ip_selector, user_agent_of = DEFAULT_USER_AGENT, known_options: [], **options)
         Condition.validate!(options[:block_condition])
         @condition = options[:block_condition]
-        @selector = options[:ip_selector] || default_ip_selector
+        @selector = callable(options[:ip_selector], :ip_selector) || default_ip_selector
         @allow_bots = options.fetch(:allow_bots, false) == true
         @user_agent_of = user_agent_of
         @agents = @allow_bots ? CrawlerAgents.new : nil
         @fail_closed = options.fetch(:fail_closed, false)
         @on_missing_field = options.fetch(:on_missing_field, :warn)
-        @skip = options[:skip]
+        @skip = callable(options[:skip], :skip)
         @on_warn = options[:on_warn]
         @on_error = options[:on_error]
         @capped_log = Throttle.new(CAPPED_LOG_INTERVAL)
         @refused_log = Throttle.new(CAPPED_LOG_INTERVAL)
         @passing_log = Throttle.new(CAPPED_LOG_INTERVAL)
-        @retries = options.fetch(:retries, DEFAULT_RETRIES)
-        Retries.checked_count(@retries) unless @retries.nil?
+        # nil is unset: this middleware's none, never the client's two.
+        @retries = options[:retries].nil? ? DEFAULT_RETRIES : Retries.checked_count(options[:retries])
         @warned = {}
         @client = options[:client] || Client.new(
           api_key: options[:api_key],
           **{ base_url: options[:base_url] }.compact,
-          timeout: options.fetch(:timeout, DEFAULT_TIMEOUT)
+          timeout: options[:timeout].nil? ? DEFAULT_TIMEOUT : options[:timeout]
         )
         warn_once(NO_KEY) if options[:client].nil? && options[:api_key].to_s.strip.empty?
         warn_unknown_options(options, OPTIONS + known_options)
@@ -229,6 +229,14 @@ module InternetData
       end
 
       private
+
+      # `value` when it answers `call`, nil when none was given; anything else is
+      # refused here, or every request would raise NoMethodError.
+      def callable(value, name)
+        return value if value.nil? || value.respond_to?(:call)
+
+        raise ArgumentError, "internetdata: #{name} must respond to call, not #{value.inspect}"
+      end
 
       # One warning per key that names no option, which did nothing before: a
       # visitor got the page where `block_condition` would have refused them.
