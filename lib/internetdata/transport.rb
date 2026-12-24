@@ -8,6 +8,15 @@ module InternetData
   # The generated wire client, with the three things it gets wrong for this API
   # corrected in one place.
   class Transport < ApiClient
+    # A request's `run`, with Ethon's refusal of a forked libcurl raised as this
+    # library's own error. The batch's hydra is guarded where it runs.
+    module ForkGuard
+      def run
+        ForkedProcessError.guard { super }
+      end
+    end
+    private_constant :ForkGuard
+
     # The spec's path templates for the lookups, which the client builds itself:
     # no generated class holds them, since a batch queues its requests on a hydra
     # and the generated methods run each request as they build it. The suite
@@ -129,7 +138,7 @@ module InternetData
       request = super
       request.options[:followlocation] = false
       request.options[:timeout] = Transport.checked_timeout(opts[:timeout]) unless opts[:timeout].nil?
-      request
+      request.extend(ForkGuard)
     end
 
     # A request built with `oauth: true` goes to the authorization server, the
@@ -197,7 +206,7 @@ module InternetData
         ssl_verifyhost: @config.verify_ssl_host ? 2 : 0,
       }
       options[:cainfo] = @config.ssl_ca_cert if @config.ssl_ca_cert
-      Typhoeus::Request.new(url, options)
+      Typhoeus::Request.new(url, options).extend(ForkGuard)
     end
 
     # A request to the authorization server, which carries NO credential whatever

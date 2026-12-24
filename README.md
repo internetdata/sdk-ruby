@@ -276,6 +276,10 @@ catalog = client.database.list(timeout: 5)
 
 `download` and `download_bytes` take no `timeout:` and raise `ArgumentError` if handed one, rather than accepting it and quietly doing nothing: a transfer runs to gigabytes and minutes, so any bound that suits a JSON call would abandon a healthy download. They bound only their connection with the client's value. `download_url` does take one, because minting the link is an ordinary API request - it bounds that request, not whatever you do with the link afterwards.
 
+### Servers that fork
+
+libcurl, which carries every request, can't be used on both sides of a fork: Ethon 0.19 and later refuse it. A server that loads your app and then forks its workers, as Puma in cluster mode with `preload_app!`, Unicorn and Passenger do, breaks every request of every worker once anything has sent one through Typhoeus before the fork, and the SDK raises `InternetData::Error` with kind `:network`, not retried, for each. Building a client at boot is fine. There are two ways out: send no request before your server forks, or, on Linux, call `Ethon::Curl.allow_handles_after_fork!` in each worker's boot hook, before its first request (Ethon 0.19.2). It opts the whole process in, so the SDK never calls it for you.
+
 ### Errors
 
 Failures raise an `InternetData::Error` carrying a `kind` and a `retryable?` flag:
