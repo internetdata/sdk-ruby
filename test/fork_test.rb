@@ -67,13 +67,18 @@ class ForkTest < Minitest::Test
     lines = in_child do
       said = []
       core = InternetData::Middleware::Core.new(SELECTORS.default, client: @client, block_condition: { is_vpn: true },
-                                                                   on_warn: ->(m) { said << m })
+                                                                   on_warn: ->(m) { said << m },
+                                                                   on_error: ->(m) { said << "error: #{m}" })
       lookup = core.evaluate(IP)
+      core.evaluate(IP)
       said << "#{lookup.blocked?} #{lookup.error.kind}"
     end
 
-    assert_equal ['a lookup raised network, so this request was let through without being checked (logged at most ' \
-                  'once a minute).', 'false network'], lines
+    assert_equal 3, lines.length, lines.inspect
+    assert_equal 'a lookup raised network, so this request was let through without being checked (logged at most ' \
+                 'once a minute).', lines[0]
+    assert_match(/\Aerror: nothing was sent: this process was forked.*allow_handles_after_fork!/, lines[1])
+    assert_equal 'false network', lines[2]
   end
 
   private
