@@ -42,8 +42,13 @@ module InternetData
     AGENTS_MAX_ADDRESSES = 10_000
     private_constant :AGENTS_TTL, :AGENTS_MAX_ADDRESSES
 
-    # The shortest gap, in seconds, between two errors logged for a spent quota
-    # by one middleware.
+    # The most of a `User-Agent`, in bytes of UTF-8, the middleware reads and
+    # sends: all the API reads of one.
+    MAX_AGENT_BYTES = 1024
+
+    # The shortest gap, in seconds, between two lines of one kind that one
+    # middleware logs for failed lookups: a spent quota, a refused key, and a
+    # failure that passes by itself each keep their own.
     CAPPED_LOG_INTERVAL = 60
 
     # Lets one event through per interval, on the monotonic clock, from any thread.
@@ -83,6 +88,16 @@ module InternetData
 
     # Resolve, classify, decide.
     class Core
+      # Failed lookups that say something: a key the API refuses, and a failure
+      # that passes by itself. A `bad_request` says nothing, since a visitor can
+      # cause one.
+      REFUSED_KEY = %i[unauthorized forbidden].freeze
+      PASSING = %i[network server_error rate_limited].freeze
+      NO_KEY = 'no API key is set, so addresses are looked up on the small quota this server\'s own ' \
+               'address has, with the basic fields alone. Pass api_key, or a client of your own: ' \
+               'https://app.internetdata.io'
+      private_constant :REFUSED_KEY, :PASSING, :NO_KEY
+
       # Every option {#initialize} reads. Any other key does nothing, and building the
       # middleware warns of it, naming the nearest of these.
       OPTIONS = %i[
@@ -112,8 +127,20 @@ module InternetData
       #   middleware logs: a lookup that raised `quota_exceeded`, a key past its
       #   quota (a 429 with no answer) or an answer carrying `cap_reached` (none
       #   does today), at most once a minute per middleware however many
-      #   requests fail that way. The request fails open with nothing attached,
-      #   or is refused under `fail_closed`. Written to stderr when none is given.
+      #   requests fail that way. A refused key (`unauthorized`, `forbidden`) is
+      #   logged here too, at most once a minute on a clock of its own. The
+      #   request fails open with nothing attached, or is refused under
+      #   `fail_closed`. Written to stderr when none is given.
+      # @option options [#call] :on_warn receives the middleware's warnings, and
+      #   at most once a minute the line saying a lookup failed with `network`,
+      #   `server_error` or `rate_limited`. Written to stderr when none is given.
+      # @option options [#call] :skip claims a request the middleware leaves alone.
+      # @option options [#call] :ip_selector reads the client's address from a
+      #   request. nil is unset, and anything else that cannot be called raises
+      #   ArgumentError here, as for `skip`.
+      #
+      # A middleware given no `client` and no `api_key`, or a blank one, is warned
+      # of once, when built: it looks addresses up without a key.
       #
       # A key outside {OPTIONS} and `known_options`, a misspelling or a string where
       # a symbol is read, is no error: it is warned of once, through `on_warn` or
@@ -131,6 +158,8 @@ module InternetData
         @on_warn = options[:on_warn]
         @on_error = options[:on_error]
         @capped_log = Throttle.new(CAPPED_LOG_INTERVAL)
+        @refused_log = Throttle.new(CAPPED_LOG_INTERVAL)
+        @passing_log = Throttle.new(CAPPED_LOG_INTERVAL)
         @retries = options.fetch(:retries, DEFAULT_RETRIES)
         Retries.checked_count(@retries) unless @retries.nil?
         @warned = {}
@@ -139,6 +168,7 @@ module InternetData
           **{ base_url: options[:base_url] }.compact,
           timeout: options.fetch(:timeout, DEFAULT_TIMEOUT)
         )
+        warn_once(NO_KEY) if options[:client].nil? && options[:api_key].to_s.strip.empty?
         warn_unknown_options(options, OPTIONS + known_options)
       end
 
@@ -153,6 +183,7 @@ module InternetData
       # request is let through. A spent quota is a failed lookup, `quota_exceeded`:
       # a 429 with no answer, or a capped answer carried as `error.result`.
       # Nothing is attached, and it is logged.
+      # A refused key and a failure that passes are logged too.
       # What CAN raise is a misconfiguration - a condition naming a member the plan
       # does not serve, with `on_missing_field: :raise`.
       def evaluate(request)
@@ -179,7 +210,7 @@ module InternetData
         begin
           result = @client.lookup(ip, retries: @retries, **(agent ? { user_agent: agent } : {}))
         rescue InternetData::Error => e
-          log_quota_exceeded(e)
+          log_failed_lookup(e)
           return Lookup.new(blocked: @fail_closed, ip: ip, error: e)
         end
         decide(ip, result, claim)
@@ -221,17 +252,55 @@ module InternetData
         nil
       end
 
+      # A failed lookup lets the request through, so each kind that the site can
+      # do something about, or should know of, is said, never once per request.
+      def log_failed_lookup(error)
+        case error.kind
+        when :quota_exceeded then log_quota_exceeded(error)
+        when *REFUSED_KEY then log_refused_key(error.kind)
+        when *PASSING then log_passing_failure(error.kind)
+        end
+      end
+
       # A spent quota, whether the 429 came with no answer or a capped answer
       # carried one: every lookup now fails until the quota resets, so it is an
-      # error worth a line, once a minute and never one per request.
+      # error worth a line, once a minute.
       def log_quota_exceeded(error)
-        return unless error.kind == :quota_exceeded
         return unless @capped_log.pass?
 
-        message = "lookups fail with quota_exceeded: #{error.message}. Requests " \
+        log_error("lookups fail with quota_exceeded: #{error.message}. Requests " \
                   "#{@fail_closed ? 'are refused' : 'pass with no answer attached'} until the quota " \
-                  'resets.'
+                  'resets.')
+      end
+
+      # No word of the error's message, the address or the request: each can hold
+      # text someone else wrote.
+      def log_refused_key(kind)
+        return unless @refused_log.pass?
+
+        log_error("a lookup raised #{kind}: the API refused this API key, so requests are not being checked. " \
+                  "This one was #{outcome}, with nothing attached. Set a key that works (logged at most once a " \
+                  'minute).')
+      end
+
+      # Past any warn-once: it is worth a line a minute for as long as it lasts.
+      def log_passing_failure(kind)
+        return unless @passing_log.pass?
+
+        say("a lookup raised #{kind}, so this request was #{outcome} without being checked (logged at most " \
+            'once a minute).')
+      end
+
+      def outcome
+        @fail_closed ? 'refused' : 'let through'
+      end
+
+      def log_error(message)
         @on_error ? @on_error.call(message) : Kernel.warn("[internetdata] error: #{message}")
+      end
+
+      def say(message)
+        @on_warn ? @on_warn.call(message) : Kernel.warn("[internetdata] #{message}")
       end
 
       def unresolved
@@ -323,7 +392,7 @@ module InternetData
         return if @warned[key]
 
         @warned[key] = true
-        @on_warn ? @on_warn.call(message) : Kernel.warn("[internetdata] #{message}")
+        say(message)
       end
     end
 

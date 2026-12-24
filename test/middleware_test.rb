@@ -267,19 +267,22 @@ class MiddlewareTest < Minitest::Test
   end
 
   # Only a quota_exceeded writes the line: a 500, a rate limit and a refused key do not.
-  def test_no_other_failure_logs_an_error
+  # A failure that passes by itself is a warning, never an error.
+  def test_a_failure_that_passes_logs_a_warning_and_no_error
     {
       'a 500' => [{ 'error' => 'lookup failed' }, 500, {}],
       'a rate limit' => [{ 'error' => 'rate limit exceeded' }, 429, { 'Retry-After' => '30' }],
-      'a 401' => [{ 'error' => 'bad key' }, 401, {}],
     }.each do |name, (body, status, headers)|
       client, = serving({ 'ip' => PUBLIC_IP }.merge(body), status: status, headers: headers)
       errors = []
-      lookup = core(client: client, on_error: ->(m) { errors << m }).evaluate(Req.new)
+      warnings = []
+      lookup = core(client: client, on_error: ->(m) { errors << m }, on_warn: ->(m) { warnings << m })
+               .evaluate(Req.new)
 
       refute_equal :quota_exceeded, lookup.error.kind, name
       assert_nil lookup.result, name
-      assert_empty errors, "#{name} logs nothing"
+      assert_empty errors, "#{name} logs no error"
+      assert_equal 1, warnings.length, name
     end
   end
 
@@ -341,7 +344,7 @@ class MiddlewareTest < Minitest::Test
     zoned = MIDDLEWARE['bogonWarning']['zoned']
     [zoned['ip'], 'fe80::1%forged_log_text'].each do |ip|
       warnings = []
-      core(ip_selector: ->(_r) { ip }, on_warn: ->(m) { warnings << m }).evaluate(Req.new)
+      core(api_key: API_KEY, ip_selector: ->(_r) { ip }, on_warn: ->(m) { warnings << m }).evaluate(Req.new)
 
       assert_equal 1, warnings.length, ip
       assert_includes warnings.first, "resolved the client address as #{zoned['names']},"
@@ -488,6 +491,7 @@ class MiddlewareTest < Minitest::Test
     warnings = []
     subject = InternetData::Middleware::Core.new(
       ->(_r) { nil },
+      api_key: API_KEY,
       block_condition: { 'location' => { 'country' => 'AT' } },
       on_warn: ->(m) { warnings << m }
     )
