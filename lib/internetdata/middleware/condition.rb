@@ -140,10 +140,23 @@ module InternetData
             missing << path unless missing.include?(path)
             next
           end
-          got = value[member.to_s]
-          next unless want.is_a?(Hash) && !bound?(want) && got.is_a?(Hash) && !got.empty?
+          next unless want.is_a?(Hash) && !bound?(want)
 
-          collect_missing(want, got, "#{path}.", missing)
+          collect_nested(want, value[member.to_s], "#{path}.", missing)
+        end
+      end
+
+      # A list is never missing, and an object served empty is a real answer. A
+      # number, a string or a flag holds no members, so every term inside one is
+      # missing: a misspelled bound operator, `gtee` for `gte`, reads as one.
+      def collect_nested(condition, got, prefix, missing)
+        case got
+        when Hash then collect_missing(condition, got, prefix, missing) unless got.empty?
+        when String, Numeric, true, false
+          condition.each do |member, want|
+            path = "#{prefix}#{member}"
+            missing << path unless constraint_count(want).zero? || missing.include?(path)
+          end
         end
       end
 
