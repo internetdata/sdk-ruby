@@ -7,6 +7,8 @@
 
 require 'minitest/mock'
 
+require 'yaml'
+
 require_relative 'test_helper'
 
 class OauthTest < Minitest::Test
@@ -413,6 +415,17 @@ class OauthTest < Minitest::Test
       assert_instance_of InternetData::Error, error, answer.inspect
       assert_equal :server_error, error.kind, answer.inspect
       assert_equal 200, error.status, answer.inspect
+    end
+  end
+
+  # What an OAuth answer must carry is written by hand, so it is held to the spec.
+  def test_the_oauth_required_members_are_the_specs
+    schemas = YAML.safe_load_file(File.expand_path('../spec/openapi.yaml', __dir__)).dig('components', 'schemas')
+    InternetData::OauthApi::REQUIRED.each do |model, members|
+      name = model.name.split('::').last
+      wire = members.map { |member| model.attribute_map.fetch(member).to_s }
+
+      assert_equal schemas.fetch(name).fetch('required').sort, wire.sort, name
     end
   end
 
