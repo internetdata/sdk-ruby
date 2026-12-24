@@ -34,7 +34,14 @@ module InternetData
     # Whether `ip` reads as one IP address, an IPv6 one with a zone included; a
     # prefix is not one.
     def address?(ip)
-      !parse(unzoned(ip.to_s)).nil?
+      ip.to_s.valid_encoding? && !parse(unzoned(ip.to_s)).nil?
+    end
+
+    # Whether `ip` can be written as UTF-8, which a batch's body holds.
+    #
+    # @api private
+    def utf8?(ip)
+      ip.to_s.dup.force_encoding(Encoding::UTF_8).valid_encoding?
     end
 
     # The IPv4 address an IPv4-mapped IPv6 address (::ffff:a.b.c.d, in any
@@ -62,6 +69,7 @@ module InternetData
     #
     # @api private
     def carried(ip)
+      return ip unless ip.to_s.valid_encoding?
       return ip if ip.to_s.include?('%') && bogon?(ip)
 
       text = unmapped(ip)
@@ -81,7 +89,7 @@ module InternetData
     #
     # @api private
     def public_address(ip)
-      return nil if ip.include?('%')
+      return nil if !ip.valid_encoding? || ip.include?('%')
 
       text = carried(ip)
       return nil unless text.match?(PLAIN_ADDRESS) && parse(text) && !bogon?(text)
@@ -126,8 +134,9 @@ module InternetData
 
     def parse(ip)
       text = ip.to_s
-      # IPAddr accepts a prefix, and "10.0.0.0/8" is not an address.
-      return nil if text.include?('/')
+      # IPAddr accepts a prefix, and "10.0.0.0/8" is not an address. A byte that
+      # is no UTF-8 raised a raw ArgumentError out of its parser.
+      return nil if !text.valid_encoding? || text.include?('/')
 
       IPAddr.new(text)
     rescue IPAddr::Error

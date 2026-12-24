@@ -201,7 +201,10 @@ module InternetData
       def evaluate(request)
         return nil if @skip&.call(request)
 
-        ip = @selector.call(request).to_s.strip
+        ip = @selector.call(request).to_s
+        # `strip` raises for a byte that is no UTF-8.
+        ip = ip.scrub unless ip.valid_encoding?
+        ip = ip.strip
         return unresolved if ip.empty?
 
         if Bogon.bogon?(ip)

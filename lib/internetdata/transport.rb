@@ -62,6 +62,13 @@ module InternetData
       raise ArgumentError, "base_url must be an http(s) URL, not #{base_url.inspect}"
     end
 
+    # `text` as the UTF-8 a JSON body holds, each byte that is none of it
+    # replaced, as `?` stands for it in an agent.
+    def self.utf8(text)
+      text = text.to_s.dup.force_encoding(Encoding::UTF_8)
+      text.valid_encoding? ? text : text.scrub
+    end
+
     # `api_key` without the blanks around it, nil for blanks alone. A control
     # character is refused where it is set, and the key is left out of the
     # message: a CR or LF failed every call with Ethon's raw InvalidValue, whose
@@ -255,8 +262,11 @@ module InternetData
     # address as it is in `ips`, is sent only when it holds an entry, never as
     # `{}`: the spec types it an object, never null or empty.
     def batch_request(ips, timeout: nil, user_agents: nil)
-      body = { ips: ips }
-      body[:user_agents] = user_agents unless user_agents.nil? || user_agents.empty?
+      body = { ips: ips.map { |ip| Transport.utf8(ip) } }
+      # An agent holding a byte that is no UTF-8 would raise out of the whole batch.
+      unless user_agents.nil? || user_agents.empty?
+        body[:user_agents] = user_agents.to_h { |ip, agent| [Transport.utf8(ip), Transport.utf8(agent)] }
+      end
       build_request(
         :POST, BATCH_PATH,
         header_params: { 'Accept' => 'application/json', 'Content-Type' => 'application/json' },
