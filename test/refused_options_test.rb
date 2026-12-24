@@ -76,16 +76,21 @@ class RefusedOptionsTest < Minitest::Test
     server&.stop
   end
 
-  def test_a_skip_or_ip_selector_that_cannot_be_called_is_refused_where_the_middleware_is_built
-    [5, true, false, 'x', Object.new].each do |value|
-      assert_raises(ArgumentError, "skip #{value.inspect}") { core(skip: value) }
-      assert_raises(ArgumentError, "ip_selector #{value.inspect}") { core(ip_selector: value) }
+  def test_an_option_that_cannot_be_called_is_refused_where_the_middleware_is_built
+    [5, true, 'x', Object.new].each do |value|
+      %i[skip ip_selector on_warn on_error].each do |option|
+        assert_raises(ArgumentError, "#{option} #{value.inspect}") do
+          InternetData::Middleware::Core.new(SELECTORS.default, api_key: API_KEY, option => value)
+        end
+      end
     end
     assert_nil core(skip: ->(_) { true }).evaluate(request)
     calls = stub_lookups(PUBLIC_IP => { body: answer(PUBLIC_IP) })
     client = InternetData::Client.new(cache: false, retries: 0)
     assert_equal PUBLIC_IP, core(client: client, skip: nil, ip_selector: nil).evaluate(request).ip
-    assert_equal 1, calls.length
+    assert_equal PUBLIC_IP, core(client: client, skip: false, ip_selector: false).evaluate(request).ip,
+                 'false is unset too'
+    assert_equal 2, calls.length
   end
 
   def test_a_per_call_concurrency_of_false_is_refused_and_only_nil_is_unset

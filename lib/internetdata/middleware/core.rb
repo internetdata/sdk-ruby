@@ -148,8 +148,8 @@ module InternetData
       #   `server_error` or `rate_limited`. Written to stderr when none is given.
       # @option options [#call] :skip claims a request the middleware leaves alone.
       # @option options [#call] :ip_selector reads the client's address from a
-      #   request. nil is unset, and anything else that cannot be called raises
-      #   ArgumentError here, as for `skip`.
+      #   request. nil or false is unset, and anything else that cannot be called
+      #   raises ArgumentError here, as for `skip`, `on_warn` and `on_error`.
       #
       # A middleware given no `client` and no `api_key`, or a blank one, is warned
       # of once, when built: it looks addresses up without a key.
@@ -167,8 +167,8 @@ module InternetData
         @fail_closed = options.fetch(:fail_closed, false)
         @on_missing_field = options.fetch(:on_missing_field, :warn)
         @skip = callable(options[:skip], :skip)
-        @on_warn = options[:on_warn]
-        @on_error = options[:on_error]
+        @on_warn = callable(options[:on_warn], :on_warn)
+        @on_error = callable(options[:on_error], :on_error)
         @capped_log = Throttle.new(CAPPED_LOG_INTERVAL)
         @refused_log = Throttle.new(CAPPED_LOG_INTERVAL)
         @passing_log = Throttle.new(CAPPED_LOG_INTERVAL)
@@ -233,10 +233,11 @@ module InternetData
 
       private
 
-      # `value` when it answers `call`, nil when none was given; anything else is
-      # refused here, or every request would raise NoMethodError.
+      # `value` when it answers `call`, nil when none was given (nil or false);
+      # anything else is refused here, or a request would raise NoMethodError.
       def callable(value, name)
-        return value if value.nil? || value.respond_to?(:call)
+        return nil unless value
+        return value if value.respond_to?(:call)
 
         raise ArgumentError, "internetdata: #{name} must respond to call, not #{value.inspect}"
       end
