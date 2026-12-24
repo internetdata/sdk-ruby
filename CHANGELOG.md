@@ -2,6 +2,30 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.2 are described by their release commits.
 
+## 3.7.0 - 2026-12-24
+
+### Features
+
+- Middleware: log a refused key and a failed lookup, and warn of a missing key ([`5e7ffb5`](https://github.com/internetdata/sdk-ruby/commit/5e7ffb52091d91bf0d07243d19185169cf0d4aa4))
+- Middleware: match a Symbol or a Range in a block condition, refuse the rest ([`0814ece`](https://github.com/internetdata/sdk-ruby/commit/0814eceaf3bdc7c58a158e8512b13aa2eb9078a4))
+- Middleware: report a misspelled bound operator by its path ([`e9564b8`](https://github.com/internetdata/sdk-ruby/commit/e9564b829f9bd7033ca6b51443f747ae4aad8179))
+- Middleware: say why a process forked after a request checks nobody ([`8af3532`](https://github.com/internetdata/sdk-ruby/commit/8af35324a543093fece00e3669945316b137742e))
+
+### Fixes
+
+- Middleware: cut a long User-Agent to the 1,024 bytes the API reads ([`a0f1d14`](https://github.com/internetdata/sdk-ruby/commit/a0f1d14d5928abefb4d082621e8ea460f4975649))
+- Middleware: allow_bots sends the User-Agent of 8 more named crawlers ([`8482770`](https://github.com/internetdata/sdk-ruby/commit/8482770473928ffd6a7b448fefbd8101748fd6a5))
+- Raise InternetData::Error, not retried, in a process forked after a request ([`72e97e9`](https://github.com/internetdata/sdk-ruby/commit/72e97e99b12fdc639672796f2d365a324b60b5aa))
+- Refuse an option no call can run on, and read nil as the default ([`dd20dc7`](https://github.com/internetdata/sdk-ruby/commit/dd20dc72c87bd8b159c582b832c8e03faba13c9a))
+- Middleware: refuse an on_warn or on_error that cannot be called, and read false as unset ([`134f36b`](https://github.com/internetdata/sdk-ruby/commit/134f36bc7fe851c60e18a6c50aa2bf9c0bc1ef74))
+- Wait out a batch's Retry-After with no request still in flight ([`573ce22`](https://github.com/internetdata/sdk-ruby/commit/573ce22e9926ebe16ba20d87aaec4a1850192c6b))
+- Answer an address or a User-Agent that is no UTF-8 without a raw error ([`058ef4b`](https://github.com/internetdata/sdk-ruby/commit/058ef4b321b29217174d42524964bf6766d8ca27))
+- Retry a batch answer whose results or errors is not an object ([`3137d0b`](https://github.com/internetdata/sdk-ruby/commit/3137d0b8a9956687ec973ec8864616477e5c31bb))
+- Look up an IPAddr as the address it holds ([`0875270`](https://github.com/internetdata/sdk-ruby/commit/0875270df500f731fb2a6227c123d127b6a015d0))
+- Build a client where a bare ::Rails has no logger ([`25ad4f0`](https://github.com/internetdata/sdk-ruby/commit/25ad4f097b0feb26866874302fa590f67caef8bc))
+- Retry a download redirect whose Location is empty ([`f557782`](https://github.com/internetdata/sdk-ruby/commit/f55778271d48c148689eb881ec215d7b5d6fc602))
+- Leave the API key out of inspect ([`2e9a7a7`](https://github.com/internetdata/sdk-ruby/commit/2e9a7a75d4bc655121e009fa3cae117f7d75b3f4))
+
 ## 3.6.2 - 2026-12-23
 
 ### Fixes
