@@ -82,6 +82,18 @@ module InternetData
       Crawlers::TERMS.any? { |term| lower.include?(term) }
     end
 
+    # The first {MAX_AGENT_BYTES} bytes of `agent`, cut between two characters.
+    # A longer one made the lookup's URL too long: the lookup failed, and the
+    # request passed a condition that should have refused it.
+    def self.cut_agent(agent)
+      return agent if agent.bytesize <= MAX_AGENT_BYTES
+
+      # A UTF-8 character is four bytes at most, its later ones 10xxxxxx.
+      cut = MAX_AGENT_BYTES
+      3.times { cut -= 1 if agent.getbyte(cut) & 0xC0 == 0x80 }
+      agent.byteslice(0, cut)
+    end
+
     # Reads a request's `User-Agent` where the adapter names no reader: Rack's
     # request has `user_agent`, and so do Sinatra's and Hanami's.
     DEFAULT_USER_AGENT = ->(request) { request.user_agent if request.respond_to?(:user_agent) }
@@ -319,7 +331,10 @@ module InternetData
       # send, or nil past the address's bound, which every spelling of it shares.
       def claim_agent(ip, request)
         agent = @user_agent_of.call(request)
-        return nil unless agent.is_a?(String) && !agent.empty? && Middleware.names_crawler?(agent)
+        return nil unless agent.is_a?(String) && !agent.empty?
+
+        agent = Middleware.cut_agent(agent)
+        return nil unless Middleware.names_crawler?(agent)
 
         # Nothing is remembered for a bogon, a zoned address or text that is none:
         # an agent is sent only for a public address, under its one text.
