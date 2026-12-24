@@ -88,6 +88,11 @@ module InternetData
     # That is also exactly what an unset `${{ secrets.X }}` interpolates to.
 
     class Config < Configuration
+      # Without the key, which the default one printed with every other member.
+      def inspect
+        "#<#{self.class.name} base_url=#{base_url.inspect}>"
+      end
+
       def initialize(api_key: nil, base_url: DEFAULT_BASE_URL, timeout: DEFAULT_TIMEOUT)
         super()
         uri = Transport.checked_base_url(base_url.nil? ? DEFAULT_BASE_URL : base_url)
@@ -130,6 +135,12 @@ module InternetData
     def initialize(config = Config.new)
       super
       @default_headers['User-Agent'] = "internetdata-ruby/#{VERSION}"
+    end
+
+    # The base URL alone. A client, its `database` and `oauth` and the middleware
+    # core each hold one of these, and printing any of them printed the API key.
+    def inspect
+      "#<#{self.class.name} base_url=#{@config.base_url.inspect}>"
     end
 
     # `follow_location = opts[:follow_location] || true` in the generated client
