@@ -69,6 +69,9 @@ module InternetData
     #
     # @api private
     def carried(ip)
+      # An IPAddr, as a database's inet column hands one, is its text, and a
+      # prefix of one is written as a prefix, to be refused as one.
+      ip = text_of(ip) if ip.is_a?(IPAddr)
       return ip unless ip.to_s.valid_encoding?
       return ip if ip.to_s.include?('%') && bogon?(ip)
 
@@ -118,6 +121,11 @@ module InternetData
       Result.new(raw)
     end
 
+    def text_of(addr)
+      full = addr.ipv4? ? 32 : 128
+      addr.prefix == full ? addr.to_s : "#{addr}/#{addr.prefix}"
+    end
+
     def empty(model)
       model.openapi_types.to_h { |attr, type| [model.attribute_map[attr].to_s, EMPTY.fetch(type).dup] }
     end
@@ -157,6 +165,6 @@ module InternetData
       text.start_with?('[') && text.end_with?(']') ? "#{text[0, at]}]" : text[0, at]
     end
 
-    private_class_method :empty, :v4, :v6, :parse
+    private_class_method :empty, :v4, :v6, :parse, :text_of
   end
 end
