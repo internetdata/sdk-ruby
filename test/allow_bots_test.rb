@@ -254,6 +254,44 @@ class AllowBotsTest < Minitest::Test
     assert browser.blocked?, 'a browser on that address is judged as the condition says'
   end
 
+  # An answer to a lookup sent without the agent carries no verdict, as on a plan
+  # that serves none, so the lookup says which it was.
+  def test_an_agent_past_the_bound_is_said_to_be_withheld
+    subject = core(allow_bots: true)
+
+    said = [1, 2, 3, 4, 5, 1].map { |n| subject.evaluate(examplebot(n)).agent_withheld? }
+
+    assert_equal [false, false, false, false, true, false], said
+  end
+
+  def test_a_name_cut_off_the_agent_is_said_to_be_withheld
+    long = 'a' * 1100
+    past = "#{long} Googlebot/2.1"
+    @bot = { 'verified' => true }
+    { [past, PEER] => true, ["#{'a' * 1020} Googlebot/2.1", PEER] => true, ["Googlebot/2.1 #{long}", PEER] => false,
+      [CHROME + long, PEER] => false, ['', PEER] => false, [past, '10.0.0.7'] => false }.each do |(agent, ip), withheld|
+      subject = core(allow_bots: true, block_condition: { 'is_hosting' => true })
+      lookup = subject.evaluate(Req.new({ 'User-Agent' => agent }, ip))
+
+      assert_equal withheld, lookup.agent_withheld?, "#{agent[0, 20]} from #{ip}"
+      assert_predicate lookup, :blocked?, 'a claim nobody sent lets nothing through' if withheld
+    end
+    assert_equal [nil, nil, "Googlebot/2.1 #{'a' * 1010}", nil, nil], agents_sent
+
+    refute_predicate core.evaluate(Req.new({ 'User-Agent' => past })), :agent_withheld?, 'allow_bots off'
+  end
+
+  def test_a_failed_lookup_still_says_its_agent_was_withheld
+    nobody = InternetData::Client.new(base_url: 'http://127.0.0.1:1', cache: false, retries: 0)
+    subject = InternetData::Middleware::Core.new(
+      SELECTORS.default, SELECTORS.user_agent, client: nobody, allow_bots: true, on_warn: ->(_) {}
+    )
+    lookup = subject.evaluate(Req.new({ 'User-Agent' => "#{'a' * 1100} Googlebot/2.1" }))
+
+    refute_nil lookup.error
+    assert_predicate lookup, :agent_withheld?
+  end
+
   # A request that sent no agent has no verdict to lack, so a condition naming
   # `user_agent` is no plan gap for it, and `on_missing_field: :raise` does not
   # fail every browser. With it off the condition can never match, and says so.
