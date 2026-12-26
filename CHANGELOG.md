@@ -2,6 +2,27 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.2 are described by their release commits.
 
+## 3.8.0 - 2026-12-26
+
+### Features
+
+- Middleware: say when a crawler's agent was withheld from the lookup ([`da98077`](https://github.com/internetdata/sdk-ruby/commit/da98077cd51bac89349a103d19bcfa48d1b158c0))
+- Spec 2026.12.25: a place carries region and coord_precision ([`236f119`](https://github.com/internetdata/sdk-ruby/commit/236f1196ffdf54dedfaa7e4abffb06a94e8aa5a3))
+- Middleware: log an error when a lookup answers 404, a wrong base URL ([`dc1c40d`](https://github.com/internetdata/sdk-ruby/commit/dc1c40d0c6b02ff480cffccb3dcd047ada2ff3d8))
+
+### Fixes
+
+- Refuse a lookup answer holding a null, such as is_vpn or vpn ([`851b2cc`](https://github.com/internetdata/sdk-ruby/commit/851b2cc5552fd56dcddd8858c13a77da90500317))
+- Leave the text given out of the not-an-address error ([`def7add`](https://github.com/internetdata/sdk-ruby/commit/def7addd81d733cc4060958b4b4051f61f67b251))
+- Refuse a bracketed address or a UTF-16 one in lookup, with nothing sent ([`97fb677`](https://github.com/internetdata/sdk-ruby/commit/97fb677a68afe93c08c32875fe142338af8a4971))
+- Read a `::` before five groups and a dotted tail as the address it is ([`750b8ca`](https://github.com/internetdata/sdk-ruby/commit/750b8cae146071a56760d27dd58a2b2ca93b5bee))
+- Keep a signed download link out of a database error's cause ([`9687d08`](https://github.com/internetdata/sdk-ruby/commit/9687d0846b0e048e6e616e3ce1e88b280a403a0b))
+- Leave a base URL holding a login out of the error that refuses it ([`1631afd`](https://github.com/internetdata/sdk-ruby/commit/1631afdd6268425a2fe777b0b18ecf9059a56f65))
+- Batch: convert a User-Agent held in another encoding rather than relabel it ([`f7b28f8`](https://github.com/internetdata/sdk-ruby/commit/f7b28f86aaddbbcb114edc02d7f5f0358aa5c8c7))
+- Middleware: warn of a missing member inside a list of alternatives ([`b348d0e`](https://github.com/internetdata/sdk-ruby/commit/b348d0e988021c5a9725e2b72782c693420496c4))
+- Middleware: recognize 8 more crawlers ([`dbdf9cb`](https://github.com/internetdata/sdk-ruby/commit/dbdf9cb44da7c127fb0a4c746c97946f45fdad48))
+- Middleware: recognize seven more crawlers ([`c723cf3`](https://github.com/internetdata/sdk-ruby/commit/c723cf3493733c52008240d51258b24ca2ffaedb))
+
 ## 3.7.0 - 2026-12-24
 
 ### Features
