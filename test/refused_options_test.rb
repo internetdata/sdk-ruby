@@ -133,6 +133,31 @@ class RefusedOptionsTest < Minitest::Test
     assert_instance_of InternetData::Client, InternetData::Client.new(base_url: 'http://[::1]:9/base')
   end
 
+  # A refused base URL is repeated in the error, which gets logged, so one holding a login is not.
+  def test_a_refused_base_url_holding_a_login_is_not_repeated
+    values = ['ftp://alice:s3cretpw@h', 'alice:s3cretpw@h', 'https//alice:s3cretpw@h', 'https://alice:s3 cretpw@h',
+              'https://alice:s3cretpw@', URI.parse('ftp://alice:s3cretpw@h')]
+    values.each do |value|
+      error = assert_raises(ArgumentError) { InternetData::Client.new(base_url: value) }
+
+      assert_match(/base_url/, error.message)
+      refute_includes error.full_message(highlight: false), 's3cret', value.to_s
+    end
+  end
+
+  # One that is accepted keeps its login to itself: no request, dump or link for a browser carries it.
+  def test_a_login_in_a_base_url_is_never_sent_or_printed
+    server = TestServer.new(delay: 0) { [200, JSON.generate(TestHelper.answer('8.8.8.8'))] }
+    url = server.base_url.sub('//', '//alice:s3cretpw@')
+    client = InternetData::Client.new(base_url: url, api_key: API_KEY, retries: 0)
+    client.lookup('8.8.8.8')
+    server.stop
+
+    printed = [client.inspect, client.database.inspect, client.oauth.inspect,
+               client.oauth.authorization_url('id', 'http://127.0.0.1/cb', 'challenge')]
+    printed.each { |text| refute_includes text, 's3cret' }
+  end
+
   # A Symbol and a Range are written naturally and were accepted, and never matched.
   def test_a_symbol_compares_as_its_name_and_a_range_covers_a_number
     result = InternetData::Result.new(answer(PUBLIC_IP, 'asn' => answer(PUBLIC_IP)['asn'].merge('asn' => 212_238),

@@ -57,10 +57,18 @@ module InternetData
       uri = URI.parse(base_url.to_s)
       return uri if uri.is_a?(URI::HTTP) && !uri.host.to_s.empty?
 
-      raise ArgumentError, "base_url must be an http(s) URL, not #{base_url.inspect}"
+      refuse_base_url(base_url)
     rescue URI::InvalidURIError
-      raise ArgumentError, "base_url must be an http(s) URL, not #{base_url.inspect}"
+      refuse_base_url(base_url)
     end
+
+    # The error is logged, so a URL that may hold a login is not repeated in it,
+    # and the parser's own error, which quotes the URL, is not its cause.
+    def self.refuse_base_url(base_url)
+      given = base_url.to_s.include?('@') ? '' : ", not #{base_url.inspect}"
+      raise ArgumentError, "base_url must be an http(s) URL#{given}", cause: nil
+    end
+    private_class_method :refuse_base_url
 
     # `text` as the UTF-8 a JSON body holds, each byte that is none of it
     # replaced, as `?` stands for it in an agent.
