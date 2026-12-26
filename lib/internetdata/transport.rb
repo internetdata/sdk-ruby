@@ -65,7 +65,7 @@ module InternetData
     # The error is logged, so a URL that may hold a login is not repeated in it,
     # and the parser's own error, which quotes the URL, is not its cause.
     def self.refuse_base_url(base_url)
-      given = base_url.to_s.include?('@') ? '' : ", not #{base_url.inspect}"
+      given = base_url.to_s.match?(/@|%40/) ? '' : ", not #{base_url.inspect}"
       raise ArgumentError, "base_url must be an http(s) URL#{given}", cause: nil
     end
     private_class_method :refuse_base_url

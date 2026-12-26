@@ -136,7 +136,7 @@ class RefusedOptionsTest < Minitest::Test
   # A refused base URL is repeated in the error, which gets logged, so one holding a login is not.
   def test_a_refused_base_url_holding_a_login_is_not_repeated
     values = ['ftp://alice:s3cretpw@h', 'alice:s3cretpw@h', 'https//alice:s3cretpw@h', 'https://alice:s3 cretpw@h',
-              'https://alice:s3cretpw@', URI.parse('ftp://alice:s3cretpw@h')]
+              'https://alice:s3cretpw@', URI.parse('ftp://alice:s3cretpw@h'), 'https://alice:s3cretpw%40h']
     values.each do |value|
       error = assert_raises(ArgumentError) { InternetData::Client.new(base_url: value) }
 
