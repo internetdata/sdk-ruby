@@ -383,8 +383,10 @@ module InternetData
     end
 
     # Detail for `is_place`: the place's `category`, `name`, `brand`, `city`,
-    # `country`, `iata` and `confidence`, and its point, `latitude` and
-    # `longitude`, which are nil when the place has no point. On a paid plan that
+    # `region`, `country`, `iata` and `confidence`, and its point, `latitude` and
+    # `longitude`, which are nil for a place that moves. `coord_precision` says
+    # what the point is of: `place`, the place itself; `address`, its street
+    # address; `postal_code` or `city`, the center of either. On a paid plan that
     # includes it.
     def place
       @raw['place']

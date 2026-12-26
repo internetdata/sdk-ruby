@@ -390,7 +390,7 @@ class ClientTest < Minitest::Test
   # A place with its point, as the API answers one.
   PLACE = { 'category' => 'airport', 'name' => 'Heathrow Airport', 'brand' => 'Heathrow Airport Holdings',
             'city' => 'West Drayton', 'country' => 'GB', 'iata' => 'LHR', 'confidence' => 'medium',
-            'latitude' => 51.4775, 'longitude' => -0.46139 }.freeze
+            'latitude' => 51.4775, 'longitude' => -0.46139, 'region' => 'England', 'coord_precision' => 'place' }.freeze
 
   WRONG_TYPED = {
     'a flag of "yes"' => { 'is_tor' => 'yes' },
@@ -423,6 +423,8 @@ class ClientTest < Minitest::Test
     'a place longitude of "x"' => { 'place' => PLACE.merge('longitude' => 'x') },
     'a place latitude of true' => { 'place' => PLACE.merge('latitude' => true) },
     'a place category of 1' => { 'place' => PLACE.merge('category' => 1) },
+    'a place region of 1' => { 'place' => PLACE.merge('region' => 1) },
+    'a place coord_precision of true' => { 'place' => PLACE.merge('coord_precision' => true) },
     'a place of "x"' => { 'place' => 'x' },
     'is_place of "yes"' => { 'is_place' => 'yes' },
     'a location without its country' => { 'location' => OK_BODY['location'].except('country') },

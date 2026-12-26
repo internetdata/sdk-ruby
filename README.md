@@ -49,7 +49,7 @@ result.location['city']      # => "Vienna", on a paid plan
 
 `is_ispproxy` and `ispproxy` are paid members too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy. `ispproxy` names the `provider`, the `first_seen` and `last_seen` days and a `confidence` of `high`, `medium` or `low`.
 
-`is_place` and `place` are paid members too, `is_place` on a paid plan and `place` on a paid plan that includes it: whether the address sits in a known place, such as an airport or a datacenter campus, and what `place` says about it, its `category`, `name`, `brand`, `city`, `country`, `iata` and `confidence`, and its point as `latitude` and `longitude`, each a number, or `nil` when the place has no point (`result.place['latitude']`).
+`is_place` and `place` are paid members too, `is_place` on a paid plan and `place` on a paid plan that includes it: whether the address sits in a known place, such as an airport or a datacenter campus, and what `place` says about it, its `category`, `name`, `brand`, `city`, `region`, `country`, `iata` and `confidence`, and its point as `latitude` and `longitude`, each a number, or `nil` for a place that moves (`result.place['latitude']`). `coord_precision` says what that point is of: `place`, the place itself; `address`, its street address; `postal_code` or `city`, the center of either; empty for a place that moves.
 
 ### A spent quota
 
