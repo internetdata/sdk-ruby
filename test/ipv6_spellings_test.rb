@@ -132,13 +132,13 @@ class Ipv6SpellingsTest < Minitest::Test
     end
   end
 
-  def test_an_ipv4_address_a_bogon_and_a_bracketed_or_zoned_address_are_sent_as_given
+  def test_an_ipv4_address_a_bogon_and_a_zoned_address_are_sent_as_given_and_a_bracketed_one_refused
     @carries = '9.9.9.9'
     c = spelled_client
     bogon = c.lookup('FE80:0:0:0:0:0:0:1')
     mapped = c.lookup('::FFFF:10.0.0.1')
     c.lookup('8.8.8.8')
-    c.lookup('[2606:4700:4700:0:0:0:0:1111]')
+    assert_raises(InternetData::Error) { c.lookup('[2606:4700:4700:0:0:0:0:1111]') }
     c.lookup('2606:4700:4700::1111%eth0')
     batched = c.lookup_batch(['FE80:0:0:0:0:0:0:1', 'fe80::1', '9.9.9.9'])
 
@@ -147,7 +147,7 @@ class Ipv6SpellingsTest < Minitest::Test
     assert_equal '10.0.0.1', mapped.ip
     assert_equal ['FE80:0:0:0:0:0:0:1', 'fe80::1', '9.9.9.9'], batched.keys
     assert_equal ['FE80:0:0:0:0:0:0:1', 'fe80::1', '9.9.9.9'], batched.values.map(&:ip)
-    assert_equal ['8.8.8.8', '[2606:4700:4700:0:0:0:0:1111]', '2606:4700:4700::1111%eth0'], @lookups.map(&:first)
+    assert_equal ['8.8.8.8', '2606:4700:4700::1111%eth0'], @lookups.map(&:first)
     assert_equal [{ 'ips' => ['9.9.9.9'] }], @batches
   end
 
