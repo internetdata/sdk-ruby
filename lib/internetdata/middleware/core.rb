@@ -112,7 +112,8 @@ module InternetData
     class Core
       # Failed lookups that say something: a key the API refuses, and a failure
       # that passes by itself. A `bad_request` says nothing, since a visitor can
-      # cause one.
+      # cause one, unless it is a 404: the API answers no address with one, so the
+      # base URL names no lookup API.
       REFUSED_KEY = %i[unauthorized forbidden].freeze
       PASSING = %i[network server_error rate_limited].freeze
       NO_KEY = 'no API key is set, so addresses are looked up on the small quota this server\'s own ' \
@@ -150,7 +151,8 @@ module InternetData
       #   quota (a 429 with no answer) or an answer carrying `cap_reached` (none
       #   does today), at most once a minute per middleware however many
       #   requests fail that way. A refused key (`unauthorized`, `forbidden`) is
-      #   logged here too, at most once a minute on a clock of its own. The
+      #   logged here too, at most once a minute on a clock of its own, which a
+      #   404 shares: the base URL is wrong and no request is being checked. The
       #   request fails open with nothing attached, or is refused under
       #   `fail_closed`. Written to stderr when none is given.
       # @option options [#call] :on_warn receives the middleware's warnings, and
@@ -294,6 +296,7 @@ module InternetData
       def log_failed_lookup(error)
         case error.kind
         when :quota_exceeded then log_quota_exceeded(error)
+        when :bad_request then log_not_found if error.status == 404
         when *REFUSED_KEY then log_refused_key(error.kind)
         when *PASSING then log_passing_failure(error.kind)
         end
@@ -328,6 +331,16 @@ module InternetData
         log_error("a lookup raised #{kind}: the API refused this API key, so requests are not being checked. " \
                   "This one was #{outcome}, with nothing attached. Set a key that works (logged at most once a " \
                   'minute).')
+      end
+
+      # The API answers no address with a 404, so the base URL is wrong and every
+      # lookup fails. Neither it nor any word of the answer is said.
+      def log_not_found
+        return unless @refused_log.pass?
+
+        log_error('a lookup raised bad_request with status 404, which the API never answers an address with: ' \
+                  'check the base URL, since requests are not being checked. This one was ' \
+                  "#{outcome}, with nothing attached (logged at most once a minute).")
       end
 
       # Past any warn-once: it is worth a line a minute for as long as it lasts.
