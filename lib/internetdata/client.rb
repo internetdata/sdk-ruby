@@ -250,7 +250,7 @@ module InternetData
 
       addresses.each do |ip|
         unless Bogon.utf8?(ip)
-          answers[ip] = Error.new(:bad_request, "#{ip.inspect} is not an IP address")
+          answers[ip] = not_an_address
           next
         end
         hit = Bogon.bogon?(ip) ? Bogon.result(ip) : @cache&.get(key_of(ip, agents[ip]))
@@ -305,10 +305,7 @@ module InternetData
       ip = Bogon.carried(ip)
       # The API answers an AS or a domain at this path too, as an answer this call
       # cannot read, so one is refused unsent rather than retried as unreadable.
-      unless Bogon.address?(ip)
-        raise Error.new(:bad_request, "'#{ip}' is not an IP address: look up an AS with lookup_asn, " \
-                                      'and a domain with lookup_domain')
-      end
+      raise not_an_address unless Bogon.address?(ip)
       return Bogon.result(ip) if Bogon.bogon?(ip)
 
       key = key_of(ip, agent)
@@ -332,6 +329,11 @@ module InternetData
         raise value if state == :failed
         # :abandoned - its leader never finished, so this caller asks again.
       end
+    end
+
+    # Never with the text given: a visitor may have written it.
+    def not_an_address
+      Error.new(:bad_request, 'not an IP address: look up an AS with lookup_asn, and a domain with lookup_domain')
     end
 
     # Whether `value` can be a batch's concurrency: chunks in flight are counted
