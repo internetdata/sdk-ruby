@@ -322,7 +322,7 @@ module InternetData
     # Whether a parsed value is the generated `type`: a batch entry that is not
     # is that address's error alone.
     def self.conforms?(value, type)
-      check_type!(value, type, 'the entry')
+      check_type!(value, type, 'the entry', lookup: true)
     rescue TypeError
       false
     end
@@ -354,7 +354,7 @@ module InternetData
     def self.checked_answer(response, type)
       body = answer(response)
       begin
-        check_type!(body, type, 'the answer')
+        check_type!(body, type, 'the answer', lookup: true)
       rescue TypeError => e
         raise Error.new(:server_error, "could not read the answer as #{type}: #{e.message}",
                         status: response.code)
@@ -483,16 +483,6 @@ module InternetData
       'Download' => %i[dataset_id format outcome sample open bytes http_status apikey_id client_ip user_agent created],
     }.freeze
 
-    # The members the spec stopped requiring in 2026.11.26 and 2026.11.28, because the free
-    # answer leaves them out: absent reads as absent, as any member a plan leaves out does. A
-    # served null is still refused, as it was while they were required, and a present `company`
-    # or `abuse` still holds its own required members.
-    NEVER_NULL = {
-      'LookupResponse' => %i[is_bot is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver
-                             is_bittorrent company abuse],
-      'Asn' => %i[type],
-    }.freeze
-
     # RFC 3339's full-date, the spec's `date`, and its date-time, the spec's
     # `date-time`, its `T` and `Z` in either case, as RFC 3339 allows: through
     # 2.8.4 a lowercase one failed the call. Anything else reached the
@@ -515,7 +505,12 @@ module InternetData
     # recursively; raises TypeError naming where it does not. No list entry or
     # map value the spec describes may be null: through 2.8.1 one came back as
     # nil, or as 0 in `size`.
-    def self.check_type!(value, type, where)
+    #
+    # In a lookup's answer (`lookup:`) no member at any depth may be null either,
+    # but one the spec marks nullable, a place's two coordinates: a plan leaves a
+    # member out and never sends it null, so a null is no answer, and `included?`
+    # would say the plan has it.
+    def self.check_type!(value, type, where, lookup: false)
       raise TypeError, "#{where} is null" if value.nil?
 
       typed =
@@ -530,14 +525,16 @@ module InternetData
         when 'Object' then value.is_a?(Hash)
         when /\AArray<(?<inner>.+)>\z/
           inner = Regexp.last_match(:inner)
-          value.is_a?(Array) && value.each_with_index.all? { |v, i| check_type!(v, inner, "#{where}[#{i}]") }
+          value.is_a?(Array) &&
+            value.each_with_index.all? { |v, i| check_type!(v, inner, "#{where}[#{i}]", lookup: lookup) }
         when /\AHash<String, ?(?<inner>.+)>\z/
           inner = Regexp.last_match(:inner)
-          value.is_a?(Hash) && value.all? { |k, v| check_type!(v, inner, "#{where}.#{k}") }
+          value.is_a?(Hash) && value.all? { |k, v| check_type!(v, inner, "#{where}.#{k}", lookup: lookup) }
         else
           model = InternetData.const_get(type)
           if model.respond_to?(:openapi_types)
-            value.is_a?(Hash) && model.openapi_types.all? { |attr, member| check_member!(model, attr, member, value, where) }
+            value.is_a?(Hash) &&
+              model.openapi_types.all? { |attr, member| check_member!(model, attr, member, value, where, lookup) }
           else
             value.is_a?(String) # an enum
           end
@@ -547,15 +544,14 @@ module InternetData
       raise TypeError, "#{where} is not a #{type}"
     end
 
-    # A member absent or null reads as absent, unless the spec requires it and
-    # does not make it nullable, or {NEVER_NULL} lists it and the answer carries it null.
-    def self.check_member!(model, attr, member, value, where)
+    # A member absent or null reads as absent, unless the spec requires it, or the
+    # answer is a lookup's and carries it null. A nullable one is let be.
+    def self.check_member!(model, attr, member, value, where, lookup)
       key = model.attribute_map[attr].to_s
-      return check_type!(value[key], member.to_s, "#{where}.#{key}") unless value[key].nil?
+      return check_type!(value[key], member.to_s, "#{where}.#{key}", lookup: lookup) unless value[key].nil?
 
-      name = model.name.split('::').last
-      null_refused = value.key?(key) && NEVER_NULL.fetch(name, []).include?(attr)
-      return true unless REQUIRED.fetch(name).include?(attr) || null_refused
+      required = REQUIRED.fetch(model.name.split('::').last).include?(attr)
+      return true unless required || (lookup && value.key?(key))
       return true if model.openapi_nullable.include?(attr)
 
       raise TypeError, "#{where}.#{key} is #{value.key?(key) ? 'null' : 'missing'}"

@@ -610,7 +610,8 @@ class ClientTest < Minitest::Test
     bare = client.lookup_domain('example.com').ip_ranges
     assert_nil bare['domains']
     assert_equal [nil, nil], bare['ranges'].map { |r| r['domain'] }
-    assert_nil client.lookup_domain('example.net').ip_ranges['domains']
+    error = assert_raises(InternetData::Error) { client.lookup_domain('example.net') }
+    assert_equal :server_error, error.kind, 'a member left out is absent, and one served null is no answer'
   end
 
   # What a served seen day may not be: RFC 3339's full-date on a day its month
@@ -753,12 +754,11 @@ class ClientTest < Minitest::Test
   end
 
   # A detail object requires no member: an empty one is present and empty under
-  # a false flag, a populated one reads as served, and a null in a member the
-  # spec does not require reads as absent.
-  def test_an_empty_detail_and_a_null_paid_member_read
+  # a false flag, and a populated one reads as served.
+  def test_an_empty_detail_and_a_partial_one_read
     partial = CLASS_DETAIL.except('confidence')
     stub_lookups(
-      '1.1.1.1' => { body: OK_BODY.merge('is_vpn' => false, 'vpn' => {}, 'web' => [], 'is_cdn' => nil) },
+      '1.1.1.1' => { body: OK_BODY.merge('is_vpn' => false, 'vpn' => {}, 'web' => []) },
       '2.2.2.2' => { body: answer('2.2.2.2', 'is_tor' => true, 'tor' => partial) },
       'domain/example.com' => { body: DOMAIN_BODY.merge('is_disposable' => false, 'disposable' => {}) },
     )
