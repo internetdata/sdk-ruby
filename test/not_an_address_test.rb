@@ -51,6 +51,17 @@ class NotAnAddressTest < Minitest::Test
     assert @client.lookup('[::1]').bogon?, 'a bracketed bogon is still answered here'
   end
 
+  # Read as the address it carries, or each way of writing it is one the API reads and this library refuses.
+  def test_the_spelling_ipaddr_refuses_is_the_address_it_carries
+    ['::0:0:0:0:ffff:8.8.8.8', '::00:0:0:0:FFFF:8.8.8.8'].each { |ip| @client.lookup(ip) }
+
+    assert_equal ["#{BASE_URL}/8.8.8.8"] * 2, @calls
+    assert @client.lookup('::0:0:0:0:ffff:10.0.0.1').bogon?
+    @calls.clear
+    @client.lookup('::1:2:3:4:5:1.2.3.4')
+    assert_equal ["#{BASE_URL}/0%3A1%3A2%3A3%3A4%3A5%3A102%3A304"], @calls
+  end
+
   def test_a_batch_entry_refused_here_does_not_repeat_its_text_either
     broken = "visitor \xff wrote".b
     got = @client.lookup_batch([broken])
