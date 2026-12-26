@@ -300,13 +300,16 @@ module InternetData
       Transport.checked_timeout(timeout) unless timeout.nil?
       Retries.checked_count(retries) unless retries.nil?
       agent = Transport.checked_user_agent(user_agent)
+      # A UTF-16 string raised Encoding::CompatibilityError out of the tests below.
+      raise not_an_address unless ip.to_s.encoding.ascii_compatible?
+
       # Judged, cached and sent as the address it carries: the IPv4 one if it is
       # mapped, an IPv6 one in its canonical text.
       ip = Bogon.carried(ip)
+      return Bogon.result(ip) if Bogon.bogon?(ip)
       # The API answers an AS or a domain at this path too, as an answer this call
       # cannot read, so one is refused unsent rather than retried as unreadable.
       raise not_an_address unless Bogon.address?(ip)
-      return Bogon.result(ip) if Bogon.bogon?(ip)
 
       key = key_of(ip, agent)
       loop do

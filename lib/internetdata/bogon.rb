@@ -32,9 +32,12 @@ module InternetData
     end
 
     # Whether `ip` reads as one IP address, an IPv6 one with a zone included; a
-    # prefix is not one.
+    # prefix is not one, nor an address in brackets.
     def address?(ip)
-      ip.to_s.valid_encoding? && !parse(unzoned(ip.to_s)).nil?
+      return false unless ip.to_s.valid_encoding?
+
+      text = unzoned(ip.to_s)
+      text.match?(PLAIN_ADDRESS) && !parse(text).nil?
     end
 
     # Whether `ip` can be written as UTF-8, which a batch's body holds.

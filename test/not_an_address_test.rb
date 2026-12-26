@@ -41,6 +41,16 @@ class NotAnAddressTest < Minitest::Test
     assert_equal expect['requests'], @calls.length, @calls.inspect
   end
 
+  def test_a_bracketed_address_or_one_in_utf16_is_refused_unsent
+    ['[2606:4700:4700::1111]', '8.8.8.8'.encode(Encoding::UTF_16LE), '8.8.8.8'.encode(Encoding::UTF_16)].each do |ip|
+      error = assert_raises(InternetData::Error, ip.inspect) { @client.lookup(ip) }
+
+      assert_equal MESSAGE, error.message, ip.inspect
+    end
+    assert_empty @calls
+    assert @client.lookup('[::1]').bogon?, 'a bracketed bogon is still answered here'
+  end
+
   def test_a_batch_entry_refused_here_does_not_repeat_its_text_either
     broken = "visitor \xff wrote".b
     got = @client.lookup_batch([broken])
