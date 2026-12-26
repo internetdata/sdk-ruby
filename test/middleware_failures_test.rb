@@ -259,6 +259,14 @@ class MiddlewareFailuresTest < Minitest::Test
     assert_includes @warnings.first, 'resproxy.hits.gtee'
   end
 
+  def test_a_list_of_alternatives_inside_an_object_reports_each_missing_term
+    result = InternetData::Result.new({ 'ip' => PUBLIC_IP, 'vpn' => { 'provider' => 'x' } })
+    condition = { vpn: [{ confidence: 'high' }, { confidence: 'medium' }, { provider: 'x' }] }
+
+    assert_equal ['vpn.confidence'], InternetData::Middleware::Condition.missing_members(condition, result)
+    assert_empty InternetData::Middleware::Condition.missing_members({ vpn: { provider: %w[x y] } }, result)
+  end
+
   # A number, a string or a flag holds no members; an empty object and a list do.
   def test_a_condition_nested_inside_a_value_reports_each_term_and_a_list_or_empty_object_none
     body = answer(PUBLIC_IP, 'vpn' => {}, 'web' => [], 'hostname' => 'a.example.test', 'is_tor' => false,
