@@ -24,6 +24,8 @@ module InternetData
     # including the IPv6 equivalents and the 6to4 and Teredo ranges that wrap
     # them. An IPv6 address is judged without its zone (`fe80::1%eth0`).
     def bogon?(ip)
+      return false unless readable?(ip.to_s)
+
       addr = parse(unzoned(ip.to_s))
       return false if addr.nil?
 
@@ -34,7 +36,7 @@ module InternetData
     # Whether `ip` reads as one IP address, an IPv6 one with a zone included; a
     # prefix is not one, nor an address in brackets.
     def address?(ip)
-      return false unless ip.to_s.valid_encoding?
+      return false unless readable?(ip.to_s)
 
       text = unzoned(ip.to_s)
       text.match?(PLAIN_ADDRESS) && !parse(text).nil?
@@ -44,7 +46,15 @@ module InternetData
     #
     # @api private
     def utf8?(ip)
-      ip.to_s.dup.force_encoding(Encoding::UTF_8).valid_encoding?
+      ip.to_s.encoding.ascii_compatible? && ip.to_s.dup.force_encoding(Encoding::UTF_8).valid_encoding?
+    end
+
+    # Whether `text` can be searched at all: a UTF-16 one raises
+    # Encoding::CompatibilityError from every test against ASCII.
+    #
+    # @api private
+    def readable?(text)
+      text.valid_encoding? && text.encoding.ascii_compatible?
     end
 
     # The IPv4 address an IPv4-mapped IPv6 address (::ffff:a.b.c.d, in any
@@ -75,7 +85,7 @@ module InternetData
       # An IPAddr, as a database's inet column hands one, is its text, and a
       # prefix of one is written as a prefix, to be refused as one.
       ip = text_of(ip) if ip.is_a?(IPAddr)
-      return ip unless ip.to_s.valid_encoding?
+      return ip unless readable?(ip.to_s)
       return ip if ip.to_s.include?('%') && bogon?(ip)
 
       text = unmapped(ip)
@@ -95,7 +105,7 @@ module InternetData
     #
     # @api private
     def public_address(ip)
-      return nil if !ip.valid_encoding? || ip.include?('%')
+      return nil if !readable?(ip) || ip.include?('%')
 
       text = carried(ip)
       return nil unless text.match?(PLAIN_ADDRESS) && parse(text) && !bogon?(text)

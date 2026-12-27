@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# An address or a User-Agent holding a byte that is no UTF-8: it fails on its
-# own, never a whole batch and never with a raw error.
+# An address or a User-Agent holding a byte that is no UTF-8, or text in another
+# encoding: it fails on its own, never a whole batch and never with a raw error.
 
 require_relative 'test_helper'
 require 'internetdata/middleware'
@@ -82,6 +82,48 @@ class NonUtf8Test < Minitest::Test
       error = assert_raises(InternetData::Error, ip.inspect) { client.lookup(ip) }
       assert_equal :bad_request, error.kind
       refute client.bogon?(ip)
+    end
+  end
+
+  # As a column or a file read in a wide encoding hands it over.
+  WIDE = %w[UTF-16LE UTF-16BE UTF-16 UTF-32LE ISO-2022-JP].freeze
+
+  def test_an_address_in_another_encoding_is_no_address
+    WIDE.each do |encoding|
+      Typhoeus::Expectation.clear
+      bodies = batch_origin
+      client = InternetData::Client.new(cache: false, retries: 0)
+      ip = PUBLIC_IP.encode(encoding)
+      answers = client.lookup_batch([ip, '1.1.1.1'])
+
+      assert_equal :bad_request, answers[ip].kind, encoding
+      assert_instance_of InternetData::Result, answers['1.1.1.1']
+      assert_equal ['1.1.1.1'], bodies.first['ips'], encoding
+      refute client.bogon?(ip), encoding
+      refute InternetData.bogon?('10.0.0.1'.encode(encoding)), encoding
+      assert_equal :bad_request, assert_raises(InternetData::Error) { client.lookup(ip) }.kind, encoding
+    end
+  end
+
+  def test_a_user_agent_asn_or_domain_in_another_encoding_is_sent_as_its_utf8_text
+    sent = []
+    Typhoeus.stub(%r{\A#{Regexp.escape(BASE_URL)}/}).and_return do |request|
+      sent << [request.url.delete_prefix(BASE_URL), request.options[:params]&.values&.first]
+      json_response(400, { 'error' => 'no' })
+    end
+    client = InternetData::Client.new(cache: false, retries: 0)
+    WIDE.first(4).each do |encoding|
+      sent.clear
+      agent = "Googlebot \u00E9".encode(encoding)
+      [
+        -> { client.lookup(PUBLIC_IP, user_agent: agent) },
+        -> { client.my_ip(user_agent: agent) },
+        -> { client.lookup_asn('AS9009'.encode(encoding)) },
+        -> { client.lookup_domain('example.com'.encode(encoding)) },
+      ].each { |call| assert_equal :bad_request, assert_raises(InternetData::Error) { call.call }.kind, encoding }
+
+      assert_equal ["Googlebot \u00E9", "Googlebot \u00E9"], sent.first(2).map(&:last), encoding
+      assert_equal ['/asn/AS9009', '/domain/example.com'], sent.last(2).map(&:first), encoding
     end
   end
 

@@ -89,6 +89,13 @@ module InternetData
       text.valid_encoding? ? text : text.scrub
     end
 
+    # `value` as text a request can carry: a UTF-16 one is sent as its UTF-8
+    # text, and raised Encoding::CompatibilityError as it was.
+    def self.sendable(value)
+      text = value.to_s
+      text.encoding.ascii_compatible? ? text : utf8(text)
+    end
+
     # `api_key` without the blanks around it, nil for blanks alone. A control
     # character is refused where it is set, and the key is left out of the
     # message: a CR or LF failed every call with Ethon's raw InvalidValue, whose
@@ -276,11 +283,11 @@ module InternetData
     end
 
     def asn_request(asn, timeout: nil)
-      lookup_get(ASN_PATH.sub('{asn}', CGI.escape(asn.to_s)), timeout)
+      lookup_get(ASN_PATH.sub('{asn}', CGI.escape(Transport.sendable(asn))), timeout)
     end
 
     def domain_request(domain, timeout: nil)
-      lookup_get(DOMAIN_PATH.sub('{domain}', CGI.escape(domain.to_s)), timeout)
+      lookup_get(DOMAIN_PATH.sub('{domain}', CGI.escape(Transport.sendable(domain))), timeout)
     end
 
     def entitlement_request(timeout: nil)
@@ -313,7 +320,8 @@ module InternetData
       return nil if user_agent.nil?
       raise ArgumentError, "user_agent must be a String, not #{user_agent.inspect}" unless user_agent.is_a?(String)
 
-      user_agent.empty? ? nil : user_agent
+      text = sendable(user_agent)
+      text.empty? ? nil : text
     end
 
     def self.entitlement_result(response)
