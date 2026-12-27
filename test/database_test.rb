@@ -36,7 +36,7 @@ class DatabaseTest < Minitest::Test
                  'base' => 'bogon_ip', 'name' => 'Bogon IP',
                  'summary' => 'Address space that cannot appear on the public internet.',
                  'standing' => 'licensed', 'open' => false, 'license_type' => 'standard',
-                 'starts' => '2026-01-01T00:00:00Z', 'expires' => nil,
+                 'starts' => '2026-01-01T00:00:00Z', 'expires' => nil, 'renews_at' => nil, 'notice_due_at' => nil,
                  'versions' => [{
                    'id' => 'bogon_ip_v1', 'version' => 1, 'summary' => 'v1',
                    'formats' => %w[csvgz mmdb],
@@ -44,7 +44,7 @@ class DatabaseTest < Minitest::Test
                }, {
                  'base' => 'asn', 'name' => 'ASN', 'summary' => 'Every ASN.',
                  'standing' => 'unlicensed', 'open' => true, 'license_type' => nil,
-                 'starts' => nil, 'expires' => nil,
+                 'starts' => nil, 'expires' => nil, 'renews_at' => nil, 'notice_due_at' => nil,
                  'versions' => [{ 'id' => 'asn_v1', 'version' => 1, 'summary' => 'v1', 'formats' => %w[csvgz] }],
                }],
              })
@@ -385,7 +385,7 @@ class DatabaseTest < Minitest::Test
 
   FAMILY = {
     'base' => 'bogon_ip', 'name' => 'Bogon IP', 'summary' => 's', 'standing' => 'licensed', 'open' => false,
-    'license_type' => nil, 'starts' => nil, 'expires' => nil,
+    'license_type' => nil, 'starts' => nil, 'expires' => nil, 'renews_at' => nil, 'notice_due_at' => nil,
     'versions' => [{ 'id' => 'bogon_ip_v1', 'version' => 1, 'summary' => 'v1', 'formats' => %w[csvgz] }],
   }.freeze
   METADATA = {
@@ -394,7 +394,8 @@ class DatabaseTest < Minitest::Test
   }.freeze
   DOWNLOAD = {
     'dataset_id' => 'bogon_ip_v1', 'format' => 'csvgz', 'outcome' => 'ok', 'sample' => true, 'open' => true,
-    'bytes' => 760, 'http_status' => 302, 'created' => '2026-09-04T10:00:00Z',
+    'bytes' => 760, 'http_status' => 302, 'apikey_id' => nil, 'client_ip' => nil, 'user_agent' => nil,
+    'created' => '2026-09-04T10:00:00Z',
   }.freeze
 
   # The generated reader converts with `to_i` and `to_s`, so through 2.6.3 a
@@ -474,6 +475,43 @@ class DatabaseTest < Minitest::Test
       assert_equal 2, sent.length, "#{name}: retried"
     ensure
       Typhoeus::Expectation.clear
+    end
+  end
+
+  # The API sends such a member null when it has nothing to say, never leaves it
+  # out: read as nil, a key's `expires` left out says the key never expires.
+  def test_a_required_member_that_may_be_null_reads_as_null_and_is_refused_left_out
+    entitlement = {
+      'org_id' => 'o', 'apikey' => { 'id' => 'a', 'expires' => nil, 'allowed_cidrs' => [] },
+      'plan' => { 'key' => 'free', 'name' => 'Free', 'tier' => 'free' },
+      'usage' => { 'requests' => 1, 'quota' => 2, 'hard_limit' => nil,
+                   'window_start' => '2026-11-13T00:00:00Z', 'window_end' => '2026-11-14T00:00:00Z' },
+    }
+    [
+      ['/api/v1/entitlement', entitlement, %w[apikey], %w[expires], ->(c) { c.my_entitlement.apikey }],
+      ['/api/v1/entitlement', entitlement, %w[usage], %w[hard_limit], ->(c) { c.my_entitlement.usage }],
+      ['/api/v2/database/list', { 'databases' => [FAMILY] }, ['databases', 0],
+       %w[license_type starts expires renews_at notice_due_at], ->(c) { c.database.list.first }],
+      ['/api/v2/database/downloads', { 'downloads' => [DOWNLOAD] }, ['downloads', 0],
+       %w[bytes http_status apikey_id client_ip user_agent], ->(c) { c.database.downloads.first }],
+    ].each do |path, body, holder, members, read|
+      members.each do |member|
+        served = Marshal.load(Marshal.dump(body))
+        served.dig(*holder)[member] = nil
+        stub_api(path, 200, served)
+
+        assert_nil read.call(client).public_send(member), "#{member}: null"
+
+        Typhoeus::Expectation.clear
+        served.dig(*holder).delete(member)
+        sent = stub_api(path, 200, served)
+        error = assert_raises(InternetData::Error, "#{member}: left out") { read.call(client(retries: 1)) }
+
+        assert_equal :server_error, error.kind, member
+        assert_includes error.message, "#{member} is missing"
+        assert_equal 2, sent.length, "#{member}: retried"
+        Typhoeus::Expectation.clear
+      end
     end
   end
 

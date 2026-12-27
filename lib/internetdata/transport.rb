@@ -430,8 +430,8 @@ module InternetData
     private_class_method :transport_failure?, :parse_object, :oauth_refusal, :answer, :checked_answer
 
     # The members the spec requires of each answer a lookup, a batch, the
-    # entitlement or a database call reads. One that is not nullable must be
-    # there and not null: the generated reader skips the writer of a list or map
+    # entitlement or a database call reads. Each must be there, and not null
+    # unless the spec marks it nullable: the generated reader skips the writer of a list or map
     # member that is not one, so `"versions": null` came back as a family with no
     # versions (2.8.1, measured 2026-10-19). A member the spec does not require is
     # one a plan may leave out, every member of a detail object among them, which
@@ -565,14 +565,16 @@ module InternetData
     end
 
     # A member absent or null reads as absent, unless the spec requires it, or the
-    # answer is a lookup's and carries it null. A nullable one is let be.
+    # answer is a lookup's and carries it null. A nullable one may be null, but a
+    # required one must still be there: left out, a key's `expires` read as nil,
+    # which says it never expires.
     def self.check_member!(model, attr, member, value, where, lookup)
       key = model.attribute_map[attr].to_s
       return check_type!(value[key], member.to_s, "#{where}.#{key}", lookup: lookup) unless value[key].nil?
 
       required = REQUIRED.fetch(model.name.split('::').last).include?(attr)
       return true unless required || (lookup && value.key?(key))
-      return true if model.openapi_nullable.include?(attr)
+      return true if value.key?(key) && model.openapi_nullable.include?(attr)
 
       raise TypeError, "#{where}.#{key} is #{value.key?(key) ? 'null' : 'missing'}"
     end
