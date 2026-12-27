@@ -24,7 +24,8 @@ module InternetData
     # including the IPv6 equivalents and the 6to4 and Teredo ranges that wrap
     # them. An IPv6 address is judged without its zone (`fe80::1%eth0`).
     def bogon?(ip)
-      return false unless readable?(ip.to_s)
+      # Not {readable?}: a byte that is no UTF-8 in the zone goes with the zone.
+      return false unless ip.to_s.encoding.ascii_compatible?
 
       addr = parse(unzoned(ip.to_s))
       return false if addr.nil?

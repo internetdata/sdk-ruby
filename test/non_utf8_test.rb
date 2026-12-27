@@ -143,6 +143,14 @@ class NonUtf8Test < Minitest::Test
     assert_equal PUBLIC_IP, selectors.header('X-Real-IP').call(wide)
   end
 
+  # A zone is no part of the address, whatever it holds.
+  def test_a_bogon_with_a_bad_byte_in_its_zone_is_still_a_bogon
+    ["::1%\xff", "fe80::1%\xff"].each do |ip|
+      assert InternetData.bogon?(ip), ip.inspect
+      assert InternetData::Client.new(cache: false, retries: 0).lookup(ip).bogon?, ip.inspect
+    end
+  end
+
   def test_the_middleware_fails_open_on_an_address_that_is_no_utf8
     selectors = InternetData::Middleware::Selectors.new do |request|
       InternetData::Middleware::RequestView.new(header: ->(_n) {}, framework_ip: -> { request })
