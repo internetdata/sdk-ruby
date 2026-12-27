@@ -2,6 +2,17 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.2 are described by their release commits.
 
+## 3.8.1 - 2026-12-27
+
+### Fixes
+
+- Middleware: read four more crawlers' names ([`3171c1a`](https://github.com/internetdata/sdk-ruby/commit/3171c1a287b213c9fdf7aa3417fb4c3753930858))
+- Refuse an answer that leaves out expires or another member that may be null ([`c6c5460`](https://github.com/internetdata/sdk-ruby/commit/c6c5460b90641a2be5ac75e9d24b366612f710b8))
+- Raise network, not server_error, for a download redirect that leads nowhere ([`b6f9c96`](https://github.com/internetdata/sdk-ruby/commit/b6f9c96df801ba8c4d0cd14079c260d850c8babf))
+- Take UTF-16 and other wide text without raising an encoding error ([`f36b936`](https://github.com/internetdata/sdk-ruby/commit/f36b936f8feae69458f3a3424749a2c2d712d84e))
+- Middleware: read a header holding a bad byte instead of raising ([`1730415`](https://github.com/internetdata/sdk-ruby/commit/1730415d258f38803180ac1bc3db4e591cdfb3d7))
+- Middleware: log nothing for a 404 to a zoned address ([`b460480`](https://github.com/internetdata/sdk-ruby/commit/b4604806beacd994527bb0f6308252af643d6193))
+
 ## 3.8.0 - 2026-12-26
 
 ### Features
