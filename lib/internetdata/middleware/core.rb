@@ -112,8 +112,8 @@ module InternetData
     class Core
       # Failed lookups that say something: a key the API refuses, and a failure
       # that passes by itself. A `bad_request` says nothing, since a visitor can
-      # cause one, unless it is a 404: the API answers no address with one, so the
-      # base URL names no lookup API.
+      # cause one, unless it is a 404 to an address with no zone: the API answers
+      # no address with one, so the base URL names no lookup API.
       REFUSED_KEY = %i[unauthorized forbidden].freeze
       PASSING = %i[network server_error rate_limited].freeze
       NO_KEY = 'no API key is set, so addresses are looked up on the small quota this server\'s own ' \
@@ -152,9 +152,9 @@ module InternetData
       #   does today), at most once a minute per middleware however many
       #   requests fail that way. A refused key (`unauthorized`, `forbidden`) is
       #   logged here too, at most once a minute on a clock of its own, which a
-      #   404 shares: the base URL is wrong and no request is being checked. The
-      #   request fails open with nothing attached, or is refused under
-      #   `fail_closed`. Written to stderr when none is given.
+      #   404 to an address with no zone shares: the base URL is wrong and no
+      #   request is being checked. The request fails open with nothing attached,
+      #   or is refused under `fail_closed`. Written to stderr when none is given.
       # @option options [#call] :on_warn receives the middleware's warnings, and
       #   at most once a minute the line saying a lookup failed with `network`,
       #   `server_error` or `rate_limited`. Written to stderr when none is given.
@@ -240,7 +240,7 @@ module InternetData
         begin
           result = @client.lookup(ip, retries: @retries, **(agent ? { user_agent: agent } : {}))
         rescue InternetData::Error => e
-          log_failed_lookup(e)
+          log_failed_lookup(e, ip)
           return Lookup.new(blocked: @fail_closed, ip: ip, error: e, agent_withheld: withheld)
         end
         decide(ip, result, claim).tap { |lookup| lookup.agent_withheld = withheld }
@@ -293,10 +293,11 @@ module InternetData
 
       # A failed lookup lets the request through, so each kind that the site can
       # do something about, or should know of, is said, never once per request.
-      def log_failed_lookup(error)
+      def log_failed_lookup(error, ip)
         case error.kind
         when :quota_exceeded then log_quota_exceeded(error)
-        when :bad_request then log_not_found if error.status == 404
+        # A visitor can write any zone, and a gateway may answer such a path 404.
+        when :bad_request then log_not_found if error.status == 404 && !ip.include?('%')
         when *REFUSED_KEY then log_refused_key(error.kind)
         when *PASSING then log_passing_failure(error.kind)
         end

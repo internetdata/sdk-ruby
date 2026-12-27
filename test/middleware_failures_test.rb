@@ -143,6 +143,24 @@ class MiddlewareFailuresTest < Minitest::Test
     assert_empty @errors + @warnings
   end
 
+  # A visitor behind a trusted header writes a zone as they like, and a gateway may answer that path 404, so
+  # only an address without one says the base URL is wrong.
+  def test_a_404_to_a_zoned_address_logs_nothing_and_still_fails_open
+    Typhoeus.stub(%r{\A#{Regexp.escape(BASE_URL)}/}).and_return(json_response(404, { 'error' => 'no route here' }))
+    %w[2606:4700:4700::1111%x 2606:4700:4700::1111%x%2Fy].each do |zoned|
+      @errors = []
+      subject = core(client: InternetData::Client.new(cache: false, retries: 0))
+      lookup = subject.evaluate(Req.new(zoned))
+
+      assert_equal 404, lookup.error.status, zoned
+      refute_predicate lookup, :blocked?
+      assert_empty @errors + @warnings, zoned
+
+      subject.evaluate(Req.new('2606:4700:4700::1111'))
+      assert_equal [not_found_line('let through')], @errors, zoned
+    end
+  end
+
   # A spent quota keeps its line and its clock; a refused key and a passing
   # failure each have their own, so none hides another.
   def test_each_kind_of_line_keeps_its_own_clock
