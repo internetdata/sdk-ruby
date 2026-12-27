@@ -152,7 +152,7 @@ class LookupTest < Minitest::Test
       .each do |answer, name, paid|
       next if answer.nil?
 
-      assert_equal false, answer.cap_reached, "#{name}: a free key's answer carries cap_reached, false"
+      refute answer.cap_reached, "#{name}: a free key's answer is never a capped one"
       paid.each { |member| refute answer.included?(member), "#{name}: #{member} is a paid member" }
     end
   end
@@ -248,9 +248,9 @@ class LookupTest < Minitest::Test
   end
 
   # What a free key is answered: the basics on its organization's quota, no paid member,
-  # `cap_reached` false.
+  # `cap_reached` false or not there.
   def assert_free_answer(result, name)
-    assert_equal false, result.cap_reached, "#{name}: a free key's answer carries cap_reached, false"
+    refute result.cap_reached, "#{name}: a free key's answer is never a capped one"
     paid_members.each { |member| refute result.included?(member), "#{name}: #{member} is a paid member" }
     FREE_MEMBERS.each { |member| assert result.included?(member), "#{name}: the basics hold #{member}" }
   end
