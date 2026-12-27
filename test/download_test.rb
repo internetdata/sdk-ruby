@@ -35,6 +35,49 @@ class DownloadTest < Minitest::Test
     end
   end
 
+  # curl keeps the 3xx as the status of a redirect it could not follow, which is the transfer failing
+  # rather than object storage refusing the link.
+  def test_a_redirect_from_storage_that_cannot_be_followed_is_a_retried_network_error
+    closed = TCPServer.new('127.0.0.1', 0)
+    dead = "http://127.0.0.1:#{closed.addr[1]}/db?X-Signature=s3cretsig"
+    closed.close
+    cases = [[301, dead, :network, nil], [302, dead, :network, nil],
+             [307, 'http://nowhere.invalid/db?X-Signature=s3cretsig', :network, nil],
+             # No Location to follow: that is storage's own answer.
+             [302, nil, :server_error, 302]]
+    cases.each do |status, target, kind, served|
+      server = TCPServer.new('127.0.0.1', 0)
+      asked = []
+      serving = Thread.new do
+        loop do
+          connection = server.accept
+          path = connection.gets.split[1]
+          nil while (line = connection.gets) && line != "\r\n"
+          asked << path[/\A[^?]*/]
+          code, to = if path.start_with?('/api/')
+                       [302, "http://127.0.0.1:#{server.addr[1]}/blob?X-Signature=s3cretsig"]
+                     else
+                       [status, target]
+                     end
+          location = to.nil? ? '' : "Location: #{to}\r\n"
+          connection.print("HTTP/1.1 #{code} X\r\n#{location}Content-Length: 4\r\nConnection: close\r\n\r\nmove")
+          connection.close
+        end
+      end
+      client = InternetData::Client.new(api_key: 'k', base_url: "http://127.0.0.1:#{server.addr[1]}", retries: 1)
+
+      error = assert_raises(InternetData::Error, status.to_s) { client.database.download_bytes('a', 'mmdb') }
+
+      assert_equal kind, error.kind, "#{status} #{target}: #{error.message}"
+      served.nil? ? assert_nil(error.status) : assert_equal(served, error.status)
+      assert_equal %w[/api/v2/database/download /blob /blob], asked, status.to_s
+      refute_includes error.full_message(highlight: false), 's3cretsig', status.to_s
+    ensure
+      serving&.kill
+      server&.close
+    end
+  end
+
   include TestHelper
 
   BLOB = 'a whole database, gzipped in real life'
