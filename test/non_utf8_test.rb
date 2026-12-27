@@ -127,6 +127,22 @@ class NonUtf8Test < Minitest::Test
     end
   end
 
+  # Rack hands a header over as bytes, and a server that tags it UTF-8 raised out of the request.
+  def test_the_header_selectors_read_a_header_holding_a_bad_byte_or_another_encoding
+    selectors = InternetData::Middleware::Selectors.new do |request|
+      InternetData::Middleware::RequestView.new(header: ->(name) { request[name] }, framework_ip: -> { '9.9.9.9' })
+    end
+    request = { 'X-Forwarded-For' => +"#{PUBLIC_IP}, #{BROKEN}", 'X-Real-IP' => +BROKEN }
+
+    assert_equal PUBLIC_IP, selectors.xff.call(request)
+    assert_equal "8.8.8.\uFFFD", selectors.xff(1).call(request)
+    assert_equal "8.8.8.\uFFFD", selectors.header('X-Real-IP').call(request)
+
+    wide = { 'X-Forwarded-For' => "#{PUBLIC_IP}, 1.1.1.1".encode('UTF-16LE'), 'X-Real-IP' => PUBLIC_IP.encode('UTF-16LE') }
+    assert_equal PUBLIC_IP, selectors.xff.call(wide)
+    assert_equal PUBLIC_IP, selectors.header('X-Real-IP').call(wide)
+  end
+
   def test_the_middleware_fails_open_on_an_address_that_is_no_utf8
     selectors = InternetData::Middleware::Selectors.new do |request|
       InternetData::Middleware::RequestView.new(header: ->(_n) {}, framework_ip: -> { request })
