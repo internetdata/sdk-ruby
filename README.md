@@ -343,14 +343,13 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-The free plan's answer leaves out the VPN, proxy, hosting, CDN, bot, place, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and their detail (`bot` names the bot behind `is_bot`, `place` the place behind `is_place`), the network's type, an address's company and its abuse contact, an address's city and the rest of its paid location, its Whois, RWHOIS and reverse IP domains (`reverse_ip`; `hosted_domains` is its deprecated twin, served beside it until a later major), and the paid members inside each shared object, such as `location['city']`. Every answer carries `cap_reached`, `false` today, and a true one would raise (above). A field is present when your plan includes it and `nil` when it does not, the flags, the network's type, `company` and `abuse` included, never `false`, `""` or `{}`. `nil` means "not in your plan"; `false` means "we checked, and no".
+The free plan's answer leaves out the VPN, proxy, hosting, CDN, bot, place, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and their detail (`bot` names the bot behind `is_bot`, `place` the place behind `is_place`), the network's type, an address's company and its abuse contact, an address's city and the rest of its paid location, its Whois, RWHOIS and reverse IP domains (`reverse_ip`), and the paid members inside each shared object, such as `location['city']`. A field is present when your plan includes it and `nil` when it does not, the flags, the network's type, `company` and `abuse` included, never `false`, `""` or `{}`. `nil` means "not in your plan"; `false` means "we checked, and no".
 
 ```ruby
 result.vpn?                   # false when absent, for when you only want the flag
 result.included?(:is_vpn)     # false on the free plan: not in your plan
 result.company                # nil on the free plan, and so is result.abuse
 result.location.key?('city')  # false on the free plan
-result.cap_reached            # false on every answer
 ```
 
 ## Other Libraries
