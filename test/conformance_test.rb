@@ -528,7 +528,7 @@ class ConformanceTest < Minitest::Test
     {
       'base' => base, 'name' => base.upcase, 'summary' => 'a line',
       'standing' => standing, 'open' => false, 'license_type' => license_type,
-      'starts' => nil, 'expires' => nil,
+      'starts' => nil, 'expires' => nil, 'renews_at' => nil, 'notice_due_at' => nil,
       'versions' => [{
         'id' => "#{base}_v1", 'version' => 1, 'summary' => 'a line',
         'formats' => CORPUS['formats'],
