@@ -121,7 +121,7 @@ results = client.lookup_batch(ips, user_agents: { '66.249.66.1' => request.user_
 
 ### Batch lookup
 
-Look up as many addresses as you like at once. Bogons and cached answers are handled locally, and everything else goes to the batch endpoint in chunks of up to 1000 addresses, in parallel. The batch endpoint needs a paid plan:
+Look up as many addresses as you like at once. Bogons and cached answers are handled locally, and everything else goes to the batch endpoint in chunks of up to 1000 addresses and 512 KB, in parallel. The batch endpoint needs a paid plan:
 
 ```ruby
 results = client.lookup_batch(['146.70.116.130', '8.8.8.8', '1.1.1.1'])
