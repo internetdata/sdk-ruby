@@ -32,11 +32,9 @@ NAMES="listDatabases_200_response=DatabaseList"
 NAMES="${NAMES},listDownloads_200_response=DownloadList"
 NAMES="${NAMES},databaseChecksumV2_200_response=DatabaseChecksumsResponse"
 
-# The published spec still carries the v1 endpoints, which are a legacy, per-
-# customer surface authenticated by a `?apikey=` query parameter this gem does
-# not offer. Selecting the v2 tag and the ten schemas it reaches keeps them out
-# of the generator's output entirely, rather than emitting a v1 client and then
-# deleting it - a file that is never written cannot be left behind stale.
+# Every generated class is public here, so only the database API and the schemas
+# this library reads are selected: the client builds the other requests itself,
+# and a file that is never written cannot be left behind stale.
 SELECT="apis=DatabaseV2"
 SELECT="${SELECT},models=Database:DatabaseVersion:DatabaseMetadata:DatabaseMetadataColumn"
 SELECT="${SELECT}:DbChecksums:Download:Error:DatabaseList:DownloadList:DatabaseChecksumsResponse"

@@ -338,7 +338,9 @@ module InternetData
       @raw['relay']
     end
 
-    # Detail for `is_resproxy`. On a paid plan that includes it.
+    # Detail for `is_resproxy`. On a paid plan that includes it. Its `match`,
+    # where served, says how the address matched: `address` (this address itself)
+    # or `block` (another address in its IPv6 /64).
     def resproxy
       @raw['resproxy']
     end
@@ -348,7 +350,8 @@ module InternetData
       @raw['dcproxy']
     end
 
-    # Detail for `is_mobproxy`. On a paid plan that includes it.
+    # Detail for `is_mobproxy`, with `match` as {#resproxy} has it. On a paid plan
+    # that includes it.
     def mobproxy
       @raw['mobproxy']
     end
