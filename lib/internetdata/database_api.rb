@@ -16,6 +16,10 @@ module InternetData
   # A dataset ID, format or build in a wide encoding is sent as its UTF-8 text,
   # and one that is no valid text raises `:bad_request` before any request.
   class DatabaseApi
+    # An http(s) URL that names its host: what a caller can fetch as it is.
+    WHOLE_URL = %r{\Ahttps?://(?:[^/?#]*@)?[^/?#:@]}i
+    private_constant :WHOLE_URL
+
     def initialize(transport, retries:)
       @transport = transport
       @api = DatabaseV2Api.new(transport)
@@ -247,11 +251,13 @@ module InternetData
 
       location = e.response_headers && e.response_headers['Location']
       location = location.last if location.is_a?(Array)
-      if location.to_s.strip.empty?
-        raise Error.new(:server_error, 'the redirect carried no Location header', status: 302), cause: nil
-      end
+      # Read as bytes, since a header need not be valid text.
+      return location if location.to_s.b.match?(WHOLE_URL)
 
-      location
+      # The link is signed, so it is left out of the message.
+      missing = location.to_s.b.strip.empty?
+      message = missing ? 'the redirect carried no Location header' : 'the redirect led to no whole http(s) URL'
+      raise Error.new(:server_error, message, status: 302), cause: nil
     end
 
     def call(&block)

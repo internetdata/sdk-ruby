@@ -122,6 +122,30 @@ class DatabaseTest < Minitest::Test
     assert_equal location, client.database.download_url('bogon_ip_v1', 'csvgz')
   end
 
+  def test_a_location_that_is_no_whole_http_url_is_a_retried_server_error_that_leaves_it_out
+    ['/dl/x?sig=s3cret', '//storage.example/x?sig=s3cret', 'x?sig=s3cret', 'https:x?sig=s3cret',
+     'http:///x?sig=s3cret', 'https://:443/x?sig=s3cret', 'ftp://storage.example/x?sig=s3cret'].each do |location|
+      Typhoeus::Expectation.clear
+      calls = stub_api('/api/v2/database/download', 302, {}, { 'Location' => location })
+      error = assert_raises(InternetData::Error, location) do
+        client(retries: 1).database.download_url('bogon_ip_v1', 'csvgz')
+      end
+
+      assert_equal [:server_error, 302], [error.kind, error.status], location
+      assert_equal 2, calls.length, location
+      refute_includes error.full_message(highlight: false), 's3cret', location
+    end
+  end
+
+  def test_a_whole_url_in_any_case_with_a_login_or_an_ipv6_host_is_handed_back
+    ['HTTPS://storage.example/x', 'https://u:p@storage.example:9000/x', 'http://[::1]:9000/x?sig=a'].each do |location|
+      Typhoeus::Expectation.clear
+      stub_api('/api/v2/database/download', 302, {}, { 'Location' => location })
+
+      assert_equal location, client.database.download_url('bogon_ip_v1', 'csvgz')
+    end
+  end
+
   # As a column or a file read in a wide encoding hands an ID over: it raised
   # Encoding::CompatibilityError from the generated client's pattern test.
   def test_an_id_a_format_or_a_build_in_a_wide_encoding_is_sent_as_its_utf8_text
