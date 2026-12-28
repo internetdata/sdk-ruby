@@ -2,6 +2,19 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.2 are described by their release commits.
 
+## 3.9.0 - 2026-12-28
+
+### Features
+
+- Spec 2026.12.27.2: resproxy and mobproxy say how the address matched ([`03a8eac`](https://github.com/internetdata/sdk-ruby/commit/03a8eacba2b2888d8360981e9d0e9ae892e2f2f8))
+
+### Fixes
+
+- Middleware: recognize five more crawlers ([`876c4f5`](https://github.com/internetdata/sdk-ruby/commit/876c4f54026cca670fe6206e9cb60bd6a6c7358d))
+- Keep over-long batch lines from failing the addresses sent with them ([`7a2a048`](https://github.com/internetdata/sdk-ruby/commit/7a2a048e824d01b436f45ef97dd17cc4911ac30c))
+- Take a UTF-16 dataset ID or build instead of raising an encoding error ([`7bf4aed`](https://github.com/internetdata/sdk-ruby/commit/7bf4aedea0bb27d9b7828d1dbe26e392f5bcd977))
+- Refuse a download redirect that is no whole http(s) URL ([`d2b04ab`](https://github.com/internetdata/sdk-ruby/commit/d2b04ab9ca8d0d71ea0edbb31004ccc24fd79026))
+
 ## 3.8.1 - 2026-12-27
 
 ### Fixes
