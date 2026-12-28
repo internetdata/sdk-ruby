@@ -122,6 +122,51 @@ class DatabaseTest < Minitest::Test
     assert_equal location, client.database.download_url('bogon_ip_v1', 'csvgz')
   end
 
+  # As a column or a file read in a wide encoding hands an ID over: it raised
+  # Encoding::CompatibilityError from the generated client's pattern test.
+  def test_an_id_a_format_or_a_build_in_a_wide_encoding_is_sent_as_its_utf8_text
+    %w[UTF-16LE UTF-16BE UTF-16 UTF-32LE].each do |encoding|
+      Typhoeus::Expectation.clear
+      location = 'https://s3.example.test/x'
+      links = stub_api('/api/v2/database/download', 302, {}, { 'Location' => location })
+      metadata = stub_api('/api/v2/database/metadata', 400, { 'rc' => 'INVALID_ID' })
+      sums = stub_api('/api/v2/database/checksum', 400, { 'rc' => 'INVALID_ID' })
+      wide = ->(text) { text.encode(encoding) }
+
+      assert_equal location, client.database.download_url(wide.call('vpn_ip_v1'), wide.call('mmdb'),
+                                                          build: wide.call('20261105.0t53s5'))
+      assert_raises(InternetData::Error) { client.database.metadata(wide.call('vpn_ip_v1')) }
+      assert_raises(InternetData::Error) { client.database.checksums(wide.call('vpn_ip_v1'), 'mmdb') }
+
+      url = links.first.url
+      %w[id=vpn_ip_v1 format=mmdb build=20261105.0t53s5].each { |param| assert_includes url, param, encoding }
+      assert_includes metadata.first.url, 'id=vpn_ip_v1', encoding
+      assert_includes sums.first.url, 'id=vpn_ip_v1', encoding
+    end
+  end
+
+  def test_an_id_or_a_build_that_is_no_valid_text_is_a_bad_request_with_nothing_sent
+    Typhoeus::Config.block_connection = true
+    calls = []
+    Typhoeus.stub(/./).and_return { |request| calls << request.url }
+    broken = [+"bogon\xff", "a\x00".b.force_encoding('UTF-16LE').byteslice(0, 1), "\x00\xd8".b.force_encoding('UTF-16LE')]
+    broken.each do |text|
+      [
+        -> { client.database.metadata(text) },
+        -> { client.database.checksums(text, 'mmdb') },
+        -> { client.database.download_url(text, 'mmdb') },
+        -> { client.database.download_url('bogon_ip_v1', 'mmdb', build: text) },
+        -> { client.database.download_bytes('bogon_ip_v1', text) },
+      ].each do |call|
+        error = assert_raises(InternetData::Error, text.inspect) { call.call }
+        assert_equal [:bad_request, nil], [error.kind, error.status], text.inspect
+      end
+    end
+    assert_empty calls
+  ensure
+    Typhoeus::Config.block_connection = false
+  end
+
   # A link answered with a 2xx in place of the 302 is retried; through 2.5.2 its
   # error carried no status.
   def test_a_2xx_in_place_of_the_redirect_is_a_retried_server_error_with_its_status

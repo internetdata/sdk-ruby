@@ -12,6 +12,9 @@ module InternetData
   # transfers take none, and are refused it rather than ignoring it: a database
   # runs to gigabytes and minutes, so a bound that suits a JSON call would
   # abandon a healthy download.
+  #
+  # A dataset ID, format or build in a wide encoding is sent as its UTF-8 text,
+  # and one that is no valid text raises `:bad_request` before any request.
   class DatabaseApi
     def initialize(transport, retries:)
       @transport = transport
@@ -42,6 +45,7 @@ module InternetData
     #
     # @param timeout [Numeric, nil] seconds this attempt may take, for THIS call only.
     def metadata(id, timeout: nil)
+      id = sendable(id, 'the dataset ID')
       call { @api.database_metadata_v2(id, timeout: timeout) }
     end
 
@@ -53,6 +57,8 @@ module InternetData
     #
     # @param timeout [Numeric, nil] seconds this attempt may take, for THIS call only.
     def checksums(id, format, timeout: nil)
+      id = sendable(id, 'the dataset ID')
+      format = sendable(format, 'the format')
       check_format!(format)
       call { @api.database_checksum_v2(id, format, timeout: timeout).checksums }
     end
@@ -82,6 +88,8 @@ module InternetData
     #   only. It bounds the request that MINTS the link, which is an ordinary
     #   JSON call, and says nothing about the transfer you then run with it.
     def download_url(id, format, build: nil, timeout: nil)
+      id = sendable(id, 'the dataset ID')
+      format = sendable(format, 'the format')
       check_format!(format)
       build = checked_build(build)
       call { redirect_location(id, format, build, timeout) }
@@ -212,10 +220,21 @@ module InternetData
     # nil for an empty name, so a value read from an unset setting downloads the
     # live build.
     def checked_build(build)
-      return nil if build.nil? || build == ''
+      return nil if build.nil?
       raise ArgumentError, "build must be a String, not #{build.inspect}" unless build.is_a?(String)
 
-      build
+      text = sendable(build, 'the build')
+      text.empty? ? nil : text
+    end
+
+    # A String as text a request can carry, and anything else as given. The
+    # generated client's pattern test raised Encoding::CompatibilityError for a
+    # UTF-16 one, and ArgumentError for a byte that is no text.
+    def sendable(value, name)
+      return value unless value.is_a?(String)
+      raise Error.new(:bad_request, "#{name} is not valid text") unless value.valid_encoding?
+
+      Transport.sendable(value)
     end
 
     # No error from here has a cause: an ApiError's message holds the answer's
