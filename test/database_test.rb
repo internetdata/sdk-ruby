@@ -124,7 +124,8 @@ class DatabaseTest < Minitest::Test
 
   def test_a_location_that_is_no_whole_http_url_is_a_retried_server_error_that_leaves_it_out
     ['/dl/x?sig=s3cret', '//storage.example/x?sig=s3cret', 'x?sig=s3cret', 'https:x?sig=s3cret',
-     'http:///x?sig=s3cret', 'https://:443/x?sig=s3cret', 'ftp://storage.example/x?sig=s3cret'].each do |location|
+     'http:///x?sig=s3cret', 'https://:443/x?sig=s3cret', 'ftp://storage.example/x?sig=s3cret',
+     'https://user@/x?sig=s3cret', 'https://u:p@:443/x?sig=s3cret', 'https:// /x?sig=s3cret'].each do |location|
       Typhoeus::Expectation.clear
       calls = stub_api('/api/v2/database/download', 302, {}, { 'Location' => location })
       error = assert_raises(InternetData::Error, location) do

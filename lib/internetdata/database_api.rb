@@ -17,7 +17,8 @@ module InternetData
   # and one that is no valid text raises `:bad_request` before any request.
   class DatabaseApi
     # An http(s) URL that names its host: what a caller can fetch as it is.
-    WHOLE_URL = %r{\Ahttps?://(?:[^/?#]*@)?[^/?#:@]}i
+    # The login is taken possessively, so one with nothing after it is never read as the host.
+    WHOLE_URL = %r{\Ahttps?://(?:[^/?#]*@)?+[^/?#:@\x00-\x20\x7f]}i
     private_constant :WHOLE_URL
 
     def initialize(transport, retries:)
