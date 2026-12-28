@@ -414,7 +414,7 @@ class ConformanceTest < Minitest::Test
     assert_operator cases.length, :>=, 6
 
     cases.each do |c|
-      path, call = VOCABULARY_CALLS.fetch(c['call'])
+      path, call = c['call'] == 'lookup' ? lookup_call(c['target']) : VOCABULARY_CALLS.fetch(c['call'])
       stub_api(path, 200, c['answer'])
       answer = call.call(InternetData::Client.new(api_key: 'k', retries: 0))
 
@@ -427,11 +427,17 @@ class ConformanceTest < Minitest::Test
 
   private
 
-  # Walks a path of wire names through a typed answer: a list's index, or the
-  # generated model's reader of that name.
+  def lookup_call(target)
+    ["/#{target}", ->(client) { client.lookup(target) }]
+  end
+
+  # Walks a path of wire names through a typed answer: a list's index, a detail
+  # object's key, or the generated model's reader of that name.
   def read_member(answer, path)
     path.split('.').reduce(answer) do |value, step|
-      step.match?(/\A\d+\z/) ? value.fetch(Integer(step)) : value.public_send(step)
+      next value.fetch(Integer(step)) if step.match?(/\A\d+\z/)
+
+      value.is_a?(Hash) ? value.fetch(step) : value.public_send(step)
     end
   end
 
