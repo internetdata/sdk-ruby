@@ -60,12 +60,20 @@ module InternetData
     # `base_url` parsed, once it is an http or https URL naming a host. Refused
     # where it is set: a URL without a scheme raised a raw NoMethodError.
     def self.checked_base_url(base_url)
-      uri = URI.parse(base_url.to_s)
-      return uri if uri.is_a?(URI::HTTP) && !uri.host.to_s.empty?
+      # Ruby's own encoding errors, which name no option, came out of the tests below for these.
+      unless readable?(base_url.to_s)
+        raise ArgumentError, 'base_url must be an http(s) URL in UTF-8 or another ASCII-compatible encoding'
+      end
 
-      refuse_base_url(base_url)
+      uri = URI.parse(base_url.to_s)
+      refuse_base_url(base_url) unless uri.is_a?(URI::HTTP) && !uri.host.to_s.empty?
+      uri
     rescue URI::InvalidURIError
       refuse_base_url(base_url)
+    end
+
+    def self.readable?(text)
+      text.encoding.ascii_compatible? && text.valid_encoding?
     end
 
     # The error is logged, so a URL that may hold a login is not repeated in it,
@@ -74,7 +82,7 @@ module InternetData
       given = base_url.to_s.match?(/@|%40/) ? '' : ", not #{base_url.inspect}"
       raise ArgumentError, "base_url must be an http(s) URL#{given}", cause: nil
     end
-    private_class_method :refuse_base_url
+    private_class_method :refuse_base_url, :readable?
 
     # `text` as the UTF-8 a JSON body holds, each byte that is none of it
     # replaced. A string that names another encoding is converted from it. A
@@ -108,6 +116,10 @@ module InternetData
     # message quoted the key, and a tab, NUL or DEL went out inside it (2.8.5).
     def self.checked_key(api_key)
       return nil if api_key.nil?
+      # `strip` and the match below raised Ruby's own encoding errors for these.
+      unless readable?(api_key.to_s)
+        raise ArgumentError, 'api_key must be text in UTF-8 or another ASCII-compatible encoding'
+      end
 
       key = api_key.to_s.strip
       raise ArgumentError, 'api_key must not contain a control character' if key.match?(/[[:cntrl:]]/)

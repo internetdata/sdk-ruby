@@ -158,6 +158,22 @@ class RefusedOptionsTest < Minitest::Test
     printed.each { |text| refute_includes text, 's3cret' }
   end
 
+  # Ruby's own encoding errors, which name no option, came out of the constructor for these.
+  def test_a_key_or_base_url_in_an_encoding_no_request_holds_is_refused_by_name
+    wide = %w[UTF-16LE UTF-16BE UTF-16 UTF-32LE].to_h { |name| [name, ->(text) { text.encode(name) }] }
+    wide['bad UTF-8'] = ->(text) { "#{text}\xff" }
+    wide.each do |name, as|
+      { api_key: 'k_s3cretpw', base_url: 'https://alice:s3cretpw@h.test' }.each do |option, value|
+        error = assert_raises(ArgumentError, "#{option} #{name}") { InternetData::Client.new(option => as.call(value)) }
+
+        assert_match(/\A#{option} must be/, error.message, name)
+        refute_includes error.full_message(highlight: false).b, 's3cret', name
+        assert_raises(ArgumentError, "#{option} #{name}") { core(option => as.call(value)) }
+      end
+    end
+    assert_instance_of InternetData::Client, InternetData::Client.new(api_key: API_KEY.b)
+  end
+
   # A Symbol and a Range are written naturally and were accepted, and never matched.
   def test_a_symbol_compares_as_its_name_and_a_range_covers_a_number
     result = InternetData::Result.new(answer(PUBLIC_IP, 'asn' => answer(PUBLIC_IP)['asn'].merge('asn' => 212_238),

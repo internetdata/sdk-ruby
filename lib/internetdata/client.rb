@@ -44,7 +44,9 @@ module InternetData
     #   longer in total, and every call that takes `retries:` also takes
     #   `timeout:` to override it. A database transfer bounds only its connect
     #   phase with it.
-    # @raise [ArgumentError] for an `api_key` with a control character in it, and
+    # @raise [ArgumentError] for an `api_key` with a control character in it, for an
+    #   `api_key` or `base_url` that is no text in an ASCII-compatible encoding, for a
+    #   `base_url` that is no http(s) URL, and
     #   for a `cache_max_size` that is not an Integer from 1 or a `cache_ttl` that
     #   is not a finite number from 0.001, where the cache is on.
     # @raise [ArgumentError] for a `timeout`, here or on any call, that is
