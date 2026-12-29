@@ -2,6 +2,18 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.2 are described by their release commits.
 
+## 3.9.1 - 2026-12-29
+
+### Fixes
+
+- Refuse every unencoded @ after a base URL's host ([`f0ec184`](https://github.com/internetdata/sdk-ruby/commit/f0ec184bdc4f4c2cba8c7811aa34e610c5e2523f))
+- Send a base URL's login as Basic auth when there is no API key ([`4d904b2`](https://github.com/internetdata/sdk-ruby/commit/4d904b230a249497dc24b301593f3fb589ac4842))
+- Refuse a base URL whose password ends the host early ([`b73e11b`](https://github.com/internetdata/sdk-ruby/commit/b73e11bcc97f7e3842983c4e51c93a5baa47832b))
+- Refuse an api_key or base_url in an unusable encoding with an ArgumentError ([`5e68e90`](https://github.com/internetdata/sdk-ruby/commit/5e68e907bdb0fa46246967925c50c2b6d680bdf9))
+- Middleware: read an address a proxy wrote with its port ([`ef67f76`](https://github.com/internetdata/sdk-ruby/commit/ef67f766761daf90800ba9b8d1ff23de9b05295a))
+- Keep tokens, API keys and device codes out of a printed OAuth answer ([`294033a`](https://github.com/internetdata/sdk-ruby/commit/294033aef44725c02af9e0d7e7778bb63f94efd7))
+- Middleware: recognize three more crawlers ([`7068b62`](https://github.com/internetdata/sdk-ruby/commit/7068b621873026862fdb402c9391a3b18bbe50a2))
+
 ## 3.9.0 - 2026-12-28
 
 ### Features
