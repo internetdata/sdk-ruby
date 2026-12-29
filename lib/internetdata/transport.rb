@@ -67,6 +67,7 @@ module InternetData
 
       uri = URI.parse(base_url.to_s)
       refuse_base_url(base_url) unless uri.is_a?(URI::HTTP) && !uri.host.to_s.empty?
+      refuse_login_past_host(uri)
       uri
     rescue URI::InvalidURIError
       refuse_base_url(base_url)
@@ -76,13 +77,26 @@ module InternetData
       text.encoding.ascii_compatible? && text.valid_encoding?
     end
 
+    # A raw /, ? or # in a password ends the host early: `https://alice:123/456@host` is host `alice`,
+    # port 123, and the API key would go there. So an `@` past the host is refused, unless it opens a
+    # later path segment that can be no host, as in `/v1/@edge`. No word of the URL is repeated.
+    def self.refuse_login_past_host(uri)
+      in_path = uri.path.split('/').drop(1).each_with_index.any? do |segment, at|
+        segment.include?('@') && !(at.positive? && segment.match?(/\A@[^.:@]*\z/))
+      end
+      return unless in_path || "#{uri.query}#{uri.fragment}".include?('@')
+
+      raise ArgumentError, 'base_url must be an http(s) URL with no @ after its host: percent-encode a /, ? or # ' \
+                           'in its password, and write an @ in its path as %40'
+    end
+
     # The error is logged, so a URL that may hold a login is not repeated in it,
     # and the parser's own error, which quotes the URL, is not its cause.
     def self.refuse_base_url(base_url)
       given = base_url.to_s.match?(/@|%40/) ? '' : ", not #{base_url.inspect}"
       raise ArgumentError, "base_url must be an http(s) URL#{given}", cause: nil
     end
-    private_class_method :refuse_base_url, :readable?
+    private_class_method :refuse_base_url, :refuse_login_past_host, :readable?
 
     # `text` as the UTF-8 a JSON body holds, each byte that is none of it
     # replaced. A string that names another encoding is converted from it. A

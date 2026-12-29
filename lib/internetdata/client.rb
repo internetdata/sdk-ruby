@@ -30,6 +30,7 @@ module InternetData
     #   key of blanks alone is no key.
     # @param base_url [String] the API; {#oauth} signs in at its apex, `api.`
     #   dropped and `api-<env>.` becoming `<env>.`, and at any other URL as given.
+    #   Percent-encode a `/`, `?` or `#` in the password, and an `@` in the path.
     # @param cache [Boolean] pass false to disable caching.
     # @param cache_max_size [Integer] answers held at most, from 1.
     # @param cache_ttl [Numeric] how long an answer stays fresh, in seconds, from
@@ -46,7 +47,7 @@ module InternetData
     #   phase with it.
     # @raise [ArgumentError] for an `api_key` with a control character in it, for an
     #   `api_key` or `base_url` that is no text in an ASCII-compatible encoding, for a
-    #   `base_url` that is no http(s) URL, and
+    #   `base_url` that is no http(s) URL or has an `@` after its host, and
     #   for a `cache_max_size` that is not an Integer from 1 or a `cache_ttl` that
     #   is not a finite number from 0.001, where the cache is on.
     # @raise [ArgumentError] for a `timeout`, here or on any call, that is
