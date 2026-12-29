@@ -78,13 +78,10 @@ module InternetData
     end
 
     # A raw /, ? or # in a password ends the host early: `https://alice:123/456@host` is host `alice`,
-    # port 123, and the API key would go there. So an `@` past the host is refused, unless it opens a
-    # later path segment that can be no host, as in `/v1/@edge`. No word of the URL is repeated.
+    # port 123, and the API key would go there. So no `@` is taken past the host, not even one opening a
+    # path segment, since what follows it can be a host of one label. No word of the URL is repeated.
     def self.refuse_login_past_host(uri)
-      in_path = uri.path.split('/').drop(1).each_with_index.any? do |segment, at|
-        segment.include?('@') && !(at.positive? && segment.match?(/\A@[^.:@]*\z/))
-      end
-      return unless in_path || "#{uri.query}#{uri.fragment}".include?('@')
+      return unless "#{uri.path}#{uri.query}#{uri.fragment}".include?('@')
 
       raise ArgumentError, 'base_url must be an http(s) URL with no @ after its host: percent-encode a /, ? or # ' \
                            'in its password, and write an @ in its path as %40'

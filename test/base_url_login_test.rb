@@ -129,7 +129,8 @@ class BaseUrlLoginTest < Minitest::Test
     sent = []
     Typhoeus.stub(/.*/).and_return { |request| sent << request.url && json_response(200, {}) }
     cases = TestHelper::CORPUS['baseUrlLogin']
-    more = ['https://alice:123/4@internetdata', 'https://alice:123/a/@b:c@h', 'https://h.test/v1?x=@y']
+    more = ['https://alice:123/4@internetdata', 'https://alice:123/456/@localhost/v1', 'https://alice:123//@gateway',
+            'https://h.test/v1?x=@y', 'https://h.test/v1/@edge']
 
     (cases['refused'] + more).each do |url|
       [{}, { api_key: API_KEY }].each do |options|
@@ -140,7 +141,7 @@ class BaseUrlLoginTest < Minitest::Test
         refute_includes said, url
       end
     end
-    (cases['accepted'] + ['https://proxy.example.test/v1/@edge']).each do |url|
+    cases['accepted'].each do |url|
       assert_instance_of InternetData::Client, InternetData::Client.new(base_url: url), url
     end
     assert_empty sent
