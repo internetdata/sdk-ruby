@@ -56,6 +56,12 @@ module InternetData
     # sends: all the API reads of one.
     MAX_AGENT_BYTES = 1024
 
+    # `a.b.c.d:port`, `[v6]:port` or `[v6]`, as some proxies write a visitor's address.
+    WITH_PORT = /\A(?:([0-9]{1,3}(?:\.[0-9]{1,3}){3}):[0-9]{1,5}|\[([^\[\]]*:[^\[\]]*)\](?::[0-9]{1,5})?)\z/
+    # Past the longest of those, a zone included, so a visitor's megabytes are never matched.
+    MAX_WITH_PORT_BYTES = 128
+    private_constant :WITH_PORT, :MAX_WITH_PORT_BYTES
+
     # The shortest gap, in seconds, between two lines of one kind that one
     # middleware logs for failed lookups: a spent quota, a refused key, and a
     # failure that passes by itself each keep their own.
@@ -102,6 +108,16 @@ module InternetData
       cut = MAX_AGENT_BYTES
       3.times { cut -= 1 if agent.getbyte(cut) & 0xC0 == 0x80 }
       agent.byteslice(0, cut)
+    end
+
+    # `text` without the port and the brackets a proxy wrote around an address, an IPv4-mapped one
+    # then as its IPv4 address, and as it stands otherwise: a bare IPv6 address is never cut.
+    # @api private
+    def self.without_port(text)
+      return text if text.bytesize > MAX_WITH_PORT_BYTES || !text.encoding.ascii_compatible?
+
+      found = WITH_PORT.match(text)
+      found ? found[1] || Bogon.unmapped(found[2]) : text
     end
 
     # Reads a request's `User-Agent` where the adapter names no reader: Rack's
@@ -216,7 +232,7 @@ module InternetData
         ip = @selector.call(request).to_s
         # `strip` raises for a byte that is no UTF-8.
         ip = ip.scrub unless ip.valid_encoding?
-        ip = ip.strip
+        ip = Middleware.without_port(ip.strip)
         return unresolved if ip.empty?
 
         if Bogon.bogon?(ip)
