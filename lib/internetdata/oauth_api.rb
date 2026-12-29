@@ -16,6 +16,23 @@ module InternetData
     alias_method :to_s, :inspect
   end
 
+  # The generated models printed every member, so a logged answer held its tokens, API key or
+  # device code. The readers, `to_hash` and `to_json` still carry them.
+  { TokenResponse => %i[access_token refresh_token apikey], DeviceAuthorization => %i[device_code] }.each do |type, secrets|
+    type.define_method(:inspect) do
+      members = self.class.attribute_map.keys.filter_map do |name|
+        value = public_send(name)
+        next if value.nil?
+
+        "#{name}=#{secrets.include?(name) ? '[hidden]' : value.inspect}"
+      end
+      "#<#{self.class.name} #{members.join(' ')}>"
+    end
+    type.alias_method(:to_s, :inspect)
+    # The inherited `to_json` writes `to_s`, which now holds none of them.
+    type.define_method(:to_json) { |*state| to_hash.to_json(*state) }
+  end
+
   # Signing a person in with OAuth, reached as `client.oauth`.
   #
   # A program on the person's own machine starts a device sign-in, shows them a

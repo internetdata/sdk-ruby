@@ -258,4 +258,26 @@ class InspectTest < Minitest::Test
     printed.each { |text| refute_includes text, API_KEY }
     assert_includes client.inspect, 'base_url'
   end
+
+  def test_an_oauth_answer_prints_no_token_key_or_device_code_and_still_carries_them
+    secrets = { access_token: 's3cret_access', refresh_token: 's3cret_refresh', apikey: 's3cret_key' }
+    tokens = InternetData::TokenResponse.new(secrets.merge(token_type: 'Bearer', expires_in: 3600, apikey_id: 'mk_1'))
+    device = InternetData::DeviceAuthorization.new(device_code: 's3cret_device', user_code: 'WXYZ-1234',
+                                                   verification_uri: 'https://example.test/device',
+                                                   expires_in: 600, interval: 5)
+
+    [tokens, device].each do |held|
+      [held.inspect, held.to_s, held.pretty_inspect, [held].inspect, { held: held }.to_s].each do |printed|
+        refute_includes printed, 's3cret'
+      end
+    end
+    assert_includes tokens.inspect, 'expires_in=3600'
+    assert_includes tokens.inspect, 'apikey_id="mk_1"'
+    assert_includes device.inspect, 'user_code="WXYZ-1234"'
+    secrets.each { |name, value| assert_equal value, tokens.public_send(name) }
+    assert_equal 's3cret_access', tokens.to_hash[:access_token]
+    assert_equal %w[s3cret_access s3cret_refresh s3cret_key],
+                 JSON.parse(tokens.to_json).values_at('access_token', 'refresh_token', 'mslm:apikey')
+    assert_equal 's3cret_device', JSON.parse(JSON.generate([device]))[0]['device_code']
+  end
 end
