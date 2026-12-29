@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
-# A base URL that holds a login, beside an API key: the key is what every API request carries, alone. A password
-# that ends the host early refuses the base URL.
+# A base URL that holds a login. Beside an API key, the key is what every API request carries, alone; without one the
+# login is, to the base URL's own host alone. A password that ends the host early refuses the base URL.
 
 require_relative 'test_helper'
 
 class BaseUrlLoginTest < Minitest::Test
   include TestHelper
+
+  BASIC = "Basic #{['user:pass'].pack('m0')}".freeze
 
   def setup
     Typhoeus::Expectation.clear
@@ -67,6 +69,60 @@ class BaseUrlLoginTest < Minitest::Test
 
     assert_equal ['/45.83.91.1', '/batch', '/api/v2/database/list', '/api/v2/database/download'], @seen.map(&:first)
     assert_equal [["Authorization: Bearer #{API_KEY}"]] * 4, @seen.map(&:last)
+  end
+
+  def test_without_a_key_every_api_request_carries_the_login_and_a_transfer_none
+    client = InternetData::Client.new(base_url: origin, cache: false, retries: 0)
+
+    client.lookup('45.83.91.1')
+    client.lookup_batch(['45.83.91.1'])
+    client.database.list
+    client.database.download_bytes('bogon_ip_v1', 'mmdb')
+
+    assert_equal ['/45.83.91.1', '/batch', '/api/v2/database/list', '/api/v2/database/download', '/blob'],
+                 @seen.map(&:first)
+    assert_equal [["Authorization: #{BASIC}"]] * 4 + [[]], @seen.map(&:last)
+  end
+
+  # Every request a stub sees, as its URL and its Authorization value.
+  def sent_by(base_url, **options)
+    Typhoeus::Expectation.clear
+    sent = []
+    Typhoeus.stub(/.*/).and_return do |request|
+      sent << [request.url, request.options[:headers]['Authorization']]
+      json_response(503, { 'error' => 'down' })
+    end
+    client = InternetData::Client.new(base_url: base_url, retries: 0, **options)
+    calls = [
+      -> { client.my_ip }, -> { client.lookup_asn(13_335) }, -> { client.lookup_domain('example.com') },
+      -> { client.my_entitlement }, -> { client.oauth.metadata }, -> { client.oauth.revoke('id', 'token') },
+    ]
+    calls.each { |call| assert_raises(InternetData::Error, &call) }
+    sent
+  end
+
+  def test_the_login_is_not_sent_to_a_sign_in_host_derived_from_the_base_url
+    %w[api.example.test api-eu.example.test].each do |host|
+      sent = sent_by("https://user:pass@#{host}")
+
+      assert_equal [BASIC] * 4 + [nil, nil], sent.map(&:last), host
+      assert(sent.last(2).none? { |url, _| url.include?(host) }, host)
+      assert(sent.none? { |url, _| url.include?('user') })
+    end
+  end
+
+  def test_a_gateway_that_signs_in_through_itself_gets_its_login_and_never_the_key
+    assert_equal [BASIC] * 6, sent_by('https://user:pass@gateway.example.test/v1').map(&:last)
+    assert_equal ["Bearer #{API_KEY}"] * 4 + [BASIC] * 2,
+                 sent_by('https://user:pass@gateway.example.test/v1', api_key: API_KEY).map(&:last)
+  end
+
+  def test_a_percent_encoded_login_is_sent_decoded_and_an_empty_one_is_none
+    assert_equal "Basic #{['u@x:p+/ w'].pack('m0')}",
+                 sent_by('https://u%40x:p+%2F%20w@gateway.example.test').first.last
+    assert_equal "Basic #{['onlyuser:'].pack('m0')}", sent_by('https://onlyuser@gateway.example.test').first.last
+    assert_nil sent_by('https://:@gateway.example.test').first.last
+    assert_nil sent_by('https://gateway.example.test').first.last
   end
 
   def test_a_base_url_whose_password_ends_the_host_early_is_refused_and_nothing_is_sent

@@ -98,6 +98,13 @@ module InternetData
     end
     private_class_method :refuse_base_url, :refuse_login_past_host, :readable?
 
+    # The base URL's `user:password@` as the Basic credential it stands for, nil for none.
+    # @api private
+    def self.basic_login(uri)
+      parts = [uri.user, uri.password].map { |part| URI.decode_uri_component(part.to_s).b }
+      parts.all?(&:empty?) ? nil : "Basic #{[parts.join(':')].pack('m0')}"
+    end
+
     # `text` as the UTF-8 a JSON body holds, each byte that is none of it
     # replaced. A string that names another encoding is converted from it. A
     # binary one, which Rack hands over, is read as UTF-8, and so is one tagged
@@ -147,6 +154,10 @@ module InternetData
     # That is also exactly what an unset `${{ secrets.X }}` interpolates to.
 
     class Config < Configuration
+      # The base URL's login as an `Authorization` value, nil for none.
+      # @api private
+      attr_reader :login
+
       # Without the key, which the default one printed with every other member.
       def inspect
         "#<#{self.class.name} base_url=#{base_url.inspect}>"
@@ -163,6 +174,7 @@ module InternetData
         # emitted would otherwise be sent to whatever base URL the client has.
         self.ignore_operation_servers = true
         self.access_token = Transport.checked_key(api_key)
+        @login = Transport.basic_login(uri)
         # nil is unset, as it is on every call: the default, never no bound. 0 is curl's no bound.
         self.timeout = timeout.nil? ? DEFAULT_TIMEOUT : Transport.checked_timeout(timeout)
       end
@@ -176,14 +188,18 @@ module InternetData
       #
       # A key of blanks alone is no key: unstripped, `'   '` or a tab went out
       # as `Authorization: Bearer` and the blank (2.6.0, measured 2026-10-09).
+      #
+      # Without a key the base URL's login goes in its place, under the same name,
+      # since that is the one the requests ask for. One header holds one of them.
       def auth_settings
         token = access_token.to_s.strip
-        return {} if token.empty?
+        value = token.empty? ? login : "Bearer #{token}"
+        return {} if value.nil?
 
         {
           'BearerAuth' => {
             type: 'bearer', in: 'header', key: 'Authorization',
-            value: "Bearer #{token}"
+            value: value
           }
         }
       end
@@ -284,10 +300,11 @@ module InternetData
       Typhoeus::Request.new(url, options).extend(ForkGuard)
     end
 
-    # A request to the authorization server, which carries NO credential whatever
-    # this client was built with: these endpoints have no use for the API key, and
-    # on the token endpoint an `Authorization` header reads as client
-    # authentication, which a public client does not have.
+    # A request to the authorization server, which carries no API key: these
+    # endpoints have no use for it, and on the token endpoint an `Authorization`
+    # header reads as client authentication, which a public client does not have.
+    # The one exception is the base URL's login, where sign-in goes to the base
+    # URL itself, as through a gateway: never to a host derived from it.
     #
     # The form is encoded here rather than by curl, so a `+` in a value leaves as
     # `%2B` and never arrives as a space.
@@ -295,6 +312,7 @@ module InternetData
       headers = { 'Accept' => 'application/json' }
       headers['Content-Type'] = 'application/x-www-form-urlencoded' unless form.nil?
       headers['Content-Type'] = 'application/json' unless json.nil?
+      headers['Authorization'] = @config.login if @config.login && oauth_base_url == @config.base_url
       request = build_request(http_method, path, header_params: headers, auth_names: [], timeout: timeout,
                                                  oauth: true)
       request.options[:body] = URI.encode_www_form(form) unless form.nil?

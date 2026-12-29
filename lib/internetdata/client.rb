@@ -30,6 +30,8 @@ module InternetData
     #   key of blanks alone is no key.
     # @param base_url [String] the API; {#oauth} signs in at its apex, `api.`
     #   dropped and `api-<env>.` becoming `<env>.`, and at any other URL as given.
+    #   A `user:password@` in it is sent as Basic auth when there is no `api_key`,
+    #   to that URL's own host alone; with a key, the key is sent in its place.
     #   Percent-encode a `/`, `?` or `#` in the password, and an `@` in the path.
     # @param cache [Boolean] pass false to disable caching.
     # @param cache_max_size [Integer] answers held at most, from 1.
