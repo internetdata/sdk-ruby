@@ -151,6 +151,20 @@ class NonUtf8Test < Minitest::Test
     end
   end
 
+  def test_a_user_agent_in_a_byte_encoding_is_sent_as_utf8_as_a_batch_sends_it
+    sent = []
+    Typhoeus.stub(%r{\A#{Regexp.escape(BASE_URL)}/}).and_return do |request|
+      sent << request.options[:params][:user_agent]
+      json_response(200, answer(PUBLIC_IP))
+    end
+    client = InternetData::Client.new(cache: false, retries: 0)
+    ["Googlebot \u00E9".encode('ISO-8859-1'), "Googlebot \u00E9".b, +"Googlebot \xff"].each do |agent|
+      client.lookup(PUBLIC_IP, user_agent: agent)
+    end
+
+    assert_equal ["Googlebot \u00E9", "Googlebot \u00E9", "Googlebot \uFFFD"], sent
+  end
+
   def test_the_middleware_reads_an_address_its_selector_answers_in_a_wide_encoding
     calls = stub_lookups(PUBLIC_IP => { body: answer(PUBLIC_IP) })
     core = InternetData::Middleware::Core.new(->(request) { request }, api_key: API_KEY, on_warn: ->(_m) {})

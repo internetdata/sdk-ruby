@@ -402,7 +402,8 @@ module InternetData
       return nil if user_agent.nil?
       raise ArgumentError, "user_agent must be a String, not #{user_agent.inspect}" unless user_agent.is_a?(String)
 
-      text = sendable(user_agent)
+      # As a batch sends it: an ISO-8859-1 or binary one went out as its raw bytes.
+      text = utf8(user_agent)
       text.empty? ? nil : text
     end
 
