@@ -151,6 +151,16 @@ class NonUtf8Test < Minitest::Test
     end
   end
 
+  def test_the_middleware_reads_an_address_its_selector_answers_in_a_wide_encoding
+    calls = stub_lookups(PUBLIC_IP => { body: answer(PUBLIC_IP) })
+    core = InternetData::Middleware::Core.new(->(request) { request }, api_key: API_KEY, on_warn: ->(_m) {})
+    %w[UTF-16 UTF-16LE UTF-32].each do |encoding|
+      assert_equal PUBLIC_IP, core.evaluate(PUBLIC_IP.encode(encoding)).ip, encoding
+    end
+
+    assert_equal ["#{BASE_URL}/#{PUBLIC_IP}"], calls
+  end
+
   def test_the_middleware_fails_open_on_an_address_that_is_no_utf8
     selectors = InternetData::Middleware::Selectors.new do |request|
       InternetData::Middleware::RequestView.new(header: ->(_n) {}, framework_ip: -> { request })

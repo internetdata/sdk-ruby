@@ -230,6 +230,8 @@ module InternetData
         return nil if @skip&.call(request)
 
         ip = @selector.call(request).to_s
+        # `strip` raises for UTF-16 and UTF-32, which is read as its UTF-8 text.
+        ip = Transport.utf8(ip) unless ip.encoding.ascii_compatible?
         # `strip` raises for a byte that is no UTF-8.
         ip = ip.scrub unless ip.valid_encoding?
         ip = Middleware.without_port(ip.strip)
