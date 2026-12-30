@@ -2,6 +2,18 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.2 are described by their release commits.
 
+## 3.9.2 - 2026-12-30
+
+### Fixes
+
+- Refuse a base URL whose port is 0 or past 65535 ([`f638811`](https://github.com/internetdata/sdk-ruby/commit/f638811459d916af28e6f61e0644ca350cec66ea))
+- Middleware: leave bracketed text holding a space or line break as it stands ([`3096958`](https://github.com/internetdata/sdk-ruby/commit/30969583f22c58c9e76bb8136f0a9e32bf367a8e))
+- Middleware: read an address a selector answers as UTF-16 or UTF-32 ([`5d72ac1`](https://github.com/internetdata/sdk-ruby/commit/5d72ac18792ee9811a2ec6d0263fc315b5ebef67))
+- Send an ISO-8859-1 or binary User-Agent as UTF-8, as a batch does ([`35421d6`](https://github.com/internetdata/sdk-ruby/commit/35421d6adbd28d921be50d3c37737d7cfebaf84b))
+- Looking up a private address no longer freezes the string you passed ([`0a955ab`](https://github.com/internetdata/sdk-ruby/commit/0a955ab92a8792bed38ca1d2ce33b8844b2edb7f))
+- Take the published spec of 2026-12-29: new words for a low ISP proxy confidence ([`5ac1887`](https://github.com/internetdata/sdk-ruby/commit/5ac188795fecf98920f4cc0d79923b22c19e23a0))
+- Middleware: recognize more crawlers ([`1a058f6`](https://github.com/internetdata/sdk-ruby/commit/1a058f62fc638614753b0bacf23a46181b88c0c3))
+
 ## 3.9.1 - 2026-12-29
 
 ### Fixes
