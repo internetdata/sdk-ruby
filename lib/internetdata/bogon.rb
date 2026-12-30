@@ -126,7 +126,8 @@ module InternetData
     # Deliberately that WIDEST shape regardless of your plan, so do not infer
     # which fields your plan includes from a bogon answer.
     def result(ip)
-      raw = { 'ip' => ip, 'is_bogon' => true }
+      # A copy: the answer is frozen all the way down, and the string is the caller's.
+      raw = { 'ip' => ip.to_s.dup, 'is_bogon' => true }
       Result::FLAGS.each { |flag| raw[flag] = false }
       Result::DETAILS.each { |detail| raw[detail] = {} }
       Result::DETAIL_LISTS.each { |detail| raw[detail] = [] }

@@ -122,6 +122,30 @@ class ClientTest < Minitest::Test
 
   # A zone names the interface a link-local peer came through and is no part of the address.
   # IPAddr alone refuses `br-lan` and `eth0.100`, and the API refuses any zone.
+  def test_a_bogon_answer_leaves_the_string_the_caller_passed_as_it_was
+    client = InternetData::Client.new(retries: 0)
+    single = +'10.1.2.3'
+    batched = +'10.1.2.4'
+    client.lookup(single)
+    client.lookup_batch([batched])
+
+    refute_predicate single, :frozen?
+    refute_predicate batched, :frozen?
+  end
+
+  # An answer is what the next caller of its address is handed, so none can be edited.
+  def test_a_cached_answer_refuses_an_edit_at_every_depth
+    ip = '45.83.91.1'
+    stub_lookups(ip => { body: answer(ip) })
+    client = InternetData::Client.new(retries: 0)
+    served = client.lookup(ip)
+
+    assert_raises(FrozenError) { served.raw['ip'] = 'x' }
+    assert_raises(FrozenError) { served.location['country'] = 'x' }
+    assert_raises(FrozenError) { served.location['country'] << 'x' }
+    assert_same served, client.lookup(ip)
+  end
+
   def test_a_zoned_bogon_is_answered_locally_under_the_text_as_passed
     calls = stub_lookups({})
     client = InternetData::Client.new
