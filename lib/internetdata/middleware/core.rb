@@ -401,7 +401,9 @@ module InternetData
         agent = @user_agent_of.call(request)
         return nil unless agent.is_a?(String) && !agent.empty?
 
-        whole = agent
+        # The UTF-8 it is sent as, before the cut: a bad byte is three there, and an agent of them
+        # made a URL the API refused, so the request passed unchecked.
+        whole = Transport.utf8(agent)
         agent = Middleware.cut_agent(whole)
         named = Middleware.names_crawler?(agent)
         # The whole agent is read only where the cut dropped some of it.

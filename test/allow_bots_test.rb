@@ -281,6 +281,16 @@ class AllowBotsTest < Minitest::Test
     refute_predicate core.evaluate(Req.new({ 'User-Agent' => past })), :agent_withheld?, 'allow_bots off'
   end
 
+  # A byte that is no UTF-8 is three bytes once replaced, and an ISO-8859-1 letter two.
+  def test_the_cut_is_of_the_utf8_that_is_sent
+    subject = core(allow_bots: true)
+    ["bot#{"\xff" * 1021}".b, "bot#{"\u00E9" * 1021}".encode('ISO-8859-1')].each do |agent|
+      subject.evaluate(Req.new({ 'User-Agent' => agent }))
+    end
+
+    assert_equal ["bot#{"\uFFFD" * 340}", "bot#{"\u00E9" * 510}"], agents_sent
+  end
+
   def test_a_failed_lookup_still_says_its_agent_was_withheld
     nobody = InternetData::Client.new(base_url: 'http://127.0.0.1:1', cache: false, retries: 0)
     subject = InternetData::Middleware::Core.new(
