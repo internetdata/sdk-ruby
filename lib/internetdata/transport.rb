@@ -68,6 +68,9 @@ module InternetData
       uri = URI.parse(base_url.to_s)
       refuse_base_url(base_url) unless uri.is_a?(URI::HTTP) && !uri.host.to_s.empty?
       refuse_login_past_host(uri)
+      # Taken, it failed every lookup, and a middleware then let every visitor through.
+      raise ArgumentError, 'base_url must be an http(s) URL with a port from 1 to 65535' unless uri.port.between?(1, 65_535)
+
       uri
     rescue URI::InvalidURIError
       refuse_base_url(base_url)

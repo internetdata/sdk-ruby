@@ -4,6 +4,7 @@
 # login is, to the base URL's own host alone. A password that ends the host early refuses the base URL.
 
 require_relative 'test_helper'
+require 'internetdata/middleware'
 
 class BaseUrlLoginTest < Minitest::Test
   include TestHelper
@@ -123,6 +124,22 @@ class BaseUrlLoginTest < Minitest::Test
     assert_equal "Basic #{['onlyuser:'].pack('m0')}", sent_by('https://onlyuser@gateway.example.test').first.last
     assert_nil sent_by('https://:@gateway.example.test').first.last
     assert_nil sent_by('https://gateway.example.test').first.last
+  end
+
+  def test_a_port_no_request_can_go_to_is_refused_where_the_base_url_is_set
+    %w[http://127.0.0.1:0 http://127.0.0.1:65536 http://[::1]:70000 https://proxy.example.test:99999999999999999999]
+      .each do |url|
+      error = assert_raises(ArgumentError, url) { InternetData::Client.new(base_url: url) }
+
+      assert_equal 'base_url must be an http(s) URL with a port from 1 to 65535', error.message
+      assert_raises(ArgumentError, url) do
+        InternetData::Middleware::Core.new(->(_request) {}, api_key: API_KEY, base_url: url)
+      end
+    end
+    # An empty port is the scheme's own.
+    %w[http://127.0.0.1:1 http://127.0.0.1:65535 http://127.0.0.1: https://proxy.example.test:/v1].each do |url|
+      assert_instance_of InternetData::Client, InternetData::Client.new(base_url: url), url
+    end
   end
 
   def test_a_base_url_whose_password_ends_the_host_early_is_refused_and_nothing_is_sent
