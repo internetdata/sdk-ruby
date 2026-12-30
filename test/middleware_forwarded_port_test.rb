@@ -80,7 +80,7 @@ class MiddlewareForwardedPortTest < Minitest::Test
   def test_what_is_no_address_with_a_port_is_left_as_it_is
     ['45.83.91.1:', '45.83.91.1:123456', '45.83.91.1:x', "45.83.91.1:\u0661", '45.83.91:80', '[45.83.91.1]:80',
      '[2001:4860:4860::8888]443', '[2001:4860:4860::8888]:', '2001:4860:4860::8888', '::ffff:45.83.91.1',
-     "[#{'a:' * 200}]", 'unknown'].each do |text|
+     "[#{'a:' * 200}]", '[fe80::1%a log line]', '[2001:4860:4860::8888 ]:443', 'unknown'].each do |text|
       stub_lookups({})
       assert_equal text, core(SELECTORS.default).evaluate(Req.new(nil, text)).ip
       Typhoeus::Expectation.clear
