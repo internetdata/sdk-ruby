@@ -6,6 +6,8 @@ What each release changed for you, newest first. Each line is a commit's summary
 
 ### Fixes
 
+- Keep visitors out of client logs and Rails JSON ([`dfd0269`](https://github.com/internetdata/sdk-ruby/commit/dfd026991c1b22d23285350fd48b3db99e15cb8e))
+- Reject an empty block condition list when building middleware ([`c63a5bf`](https://github.com/internetdata/sdk-ruby/commit/c63a5bf9f54b838fd4b45fa8f55abbc7c5d6bb70))
 - Keep the API key and base URL login out of client JSON in Rails ([`45e261c`](https://github.com/internetdata/sdk-ruby/commit/45e261c377a594f4030549ab0b9a86cae0d79f16))
 - Ignore false and empty alternatives in middleware block conditions ([`e18fbc9`](https://github.com/internetdata/sdk-ruby/commit/e18fbc93ccd11c71fe8ab2e304688a059d82ed6e))
 - Recognize more crawlers when allow_bots is on ([`1826a4b`](https://github.com/internetdata/sdk-ruby/commit/1826a4b629df057d40084dbf207c3671ed8ac29e))
