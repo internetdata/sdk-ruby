@@ -82,7 +82,7 @@ module InternetData
     # In IP Place: the address's range serves a place, such as an airport, a hotel or a campus. On a paid plan.
     attr_accessor :is_place
 
-    # VPN IP's row, `{}` when `is_vpn` is false. On a paid plan; its `confidence` on the max tier.
+    # VPN IP's row, `{}` when `is_vpn` is false. On a paid plan. Some plans include `confidence`.
     attr_accessor :vpn
 
     # Tor IP's row, `{}` when `is_tor` is false.
@@ -136,7 +136,7 @@ module InternetData
     # `{}` when `is_bittorrent` is false. On a paid plan.
     attr_accessor :bittorrent
 
-    # IP Place's row, `{}` when `is_place` is false. From the scale tier.
+    # IP Place's row, `{}` when `is_place` is false. On a paid plan that includes it.
     attr_accessor :place
 
     attr_accessor :location
@@ -159,7 +159,7 @@ module InternetData
     # No longer returned: read `reverse_ip`, its name since 2026-12-02. It stays in this specification until the client libraries' next major version.
     attr_accessor :hosted_domains
 
-    # When the request sent `user_agent`, from the scale tier, the agent it names and whether this address bears it out. Absent otherwise.
+    # When the plan includes this field and the request sent `user_agent`, the agent it names and whether this address bears it out. Absent otherwise.
     attr_accessor :user_agent
 
     # No longer returned: a key past its organization's quota, or a paid key's overage cap, is refused with a `429`, never answered with fewer fields. It stays in this specification until the client libraries' next major version.

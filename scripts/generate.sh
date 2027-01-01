@@ -122,8 +122,24 @@ function open_response_enums() {
     fi
 }
 
+# The spec names the tiers that include each field. Those names can change
+# while a gem stays installed. Keep the values the API sends in the models.
+function describe_plan_fields() {
+    local models=.gen/lib/internetdata/models
+    sed -E -i '/^[[:space:]]*#/ {
+        s/On a paid plan; its `confidence` on the max tier\./On a paid plan. Some plans include `confidence`./
+        s/When the request sent `user_agent`, from the scale tier,/When the plan includes this field and the request sent `user_agent`,/
+        s/(From the scale|On the max) tier\./On a paid plan that includes it./g
+    }' "$models"/*.rb
+    if grep -Ei '^[[:space:]]*#.*(starter|scale|max) tier\b' "$models"/*.rb ; then
+        echo "a generated description still names a tier" >&2
+        exit 1
+    fi
+}
+
 patch_rails_constant
 open_response_enums
+describe_plan_fields
 rm -rf lib/internetdata/{api,models} lib/internetdata/{api_client,api_error,api_model_base,configuration}.rb
 cp -R .gen/lib/internetdata/api lib/internetdata/api
 cp -R .gen/lib/internetdata/models lib/internetdata/models

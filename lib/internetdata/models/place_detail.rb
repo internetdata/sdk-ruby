@@ -24,13 +24,13 @@ module InternetData
     # The brand or chain the place belongs to, empty where none is known.
     attr_accessor :brand
 
-    # The place's latitude, as exact as `coord_precision` says; `null` for a place that moves. On the max tier.
+    # The place's latitude, as exact as `coord_precision` says; `null` for a place that moves. On a paid plan that includes it.
     attr_accessor :latitude
 
-    # The place's longitude, as exact as `coord_precision` says; `null` for a place that moves. On the max tier.
+    # The place's longitude, as exact as `coord_precision` says; `null` for a place that moves. On a paid plan that includes it.
     attr_accessor :longitude
 
-    # What `latitude` and `longitude` point at: `place`, the place itself; `address`, its street address; `postal_code` or `city`, the center of either. Empty for a place that moves. On the max tier.
+    # What `latitude` and `longitude` point at: `place`, the place itself; `address`, its street address; `postal_code` or `city`, the center of either. Empty for a place that moves. On a paid plan that includes it.
     attr_accessor :coord_precision
 
     # The place's city, or the range's where the place's is not known; empty for a place that moves.
