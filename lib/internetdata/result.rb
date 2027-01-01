@@ -301,8 +301,10 @@ module InternetData
       @raw['is_web'] == true
     end
 
-    # Whether an open DNS resolver answered on the address (DNS Resolver IP), or
-    # nil when your plan does not include it. On a paid plan.
+    # Whether a DNS server answered on the address (DNS Resolver IP), or nil
+    # when your plan does not include it. A server may answer only for its own
+    # domains. For an open resolver, `recursion_available` and `answer_correct`
+    # in `dns_resolver` are both true. On a paid plan.
     def is_dns_resolver
       @raw['is_dns_resolver']
     end
@@ -323,7 +325,8 @@ module InternetData
       @raw['is_bittorrent'] == true
     end
 
-    # VPN IP's row for the address. On a paid plan.
+    # VPN IP's row for the address. On a paid plan. Some plans include the
+    # provider without its `confidence`.
     def vpn
       @raw['vpn']
     end
