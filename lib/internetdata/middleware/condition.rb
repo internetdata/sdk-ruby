@@ -77,7 +77,12 @@ module InternetData
       def validate!(condition)
         return if condition.nil?
 
-        wrap(condition).each do |one|
+        conditions = wrap(condition)
+        if conditions.empty?
+          raise ArgumentError, 'internetdata: an empty block condition list constrains nothing and would block nobody'
+        end
+
+        conditions.each do |one|
           check_shape!(one, condition)
           check_values!(one, '')
           next unless constraint_count(one).zero?

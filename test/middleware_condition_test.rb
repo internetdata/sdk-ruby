@@ -61,6 +61,7 @@ class MiddlewareConditionTest < Minitest::Test
     'an object' => Object.new,
     'a list holding a string' => [{ is_tor: true }, 'x'],
     'a list holding a list' => [[{ is_tor: true }]],
+    'an empty list' => [],
     'a list of nothing' => [nil, false],
   }.freeze
 
