@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.2 are described by their release commits.
 
+## 3.9.3 - 2027-01-01
+
+### Fixes
+
+- Keep the API key and base URL login out of client JSON in Rails ([`45e261c`](https://github.com/internetdata/sdk-ruby/commit/45e261c377a594f4030549ab0b9a86cae0d79f16))
+- Ignore false and empty alternatives in middleware block conditions ([`e18fbc9`](https://github.com/internetdata/sdk-ruby/commit/e18fbc93ccd11c71fe8ab2e304688a059d82ed6e))
+- Recognize more crawlers when allow_bots is on ([`1826a4b`](https://github.com/internetdata/sdk-ruby/commit/1826a4b629df057d40084dbf207c3671ed8ac29e))
+
 ## 3.9.2 - 2026-12-30
 
 ### Fixes
