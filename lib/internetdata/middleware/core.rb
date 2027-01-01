@@ -217,6 +217,16 @@ module InternetData
         !@condition.nil?
       end
 
+      # Keep the addresses remembered for crawler checks out of logs.
+      def inspect
+        "#<#{self.class.name} blocking=#{blocking?}>"
+      end
+
+      # @api private
+      def as_json(_options = nil)
+        { 'blocking' => blocking? }
+      end
+
       # Classify one request. Answers nil when `skip` claimed it.
       #
       # A failed LOOKUP is not raised: it lands on `Lookup#error` and the

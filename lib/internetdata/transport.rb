@@ -164,12 +164,10 @@ module InternetData
       end
 
       # Active Support walks a client's instance variables for JSON, bypassing
-      # inspect. Keep credentials out even when a caller selects them with :only.
+      # inspect. Only the base URL is safe to show.
       # @api private
-      def as_json(options = nil)
-        return { 'base_url' => base_url } unless defined?(super)
-
-        super.except('access_token', 'login', 'api_key', 'password')
+      def as_json(_options = nil)
+        { 'base_url' => base_url }
       end
 
       def initialize(api_key: nil, base_url: DEFAULT_BASE_URL, timeout: DEFAULT_TIMEOUT)
@@ -223,6 +221,12 @@ module InternetData
     # core each hold one of these, and printing any of them printed the API key.
     def inspect
       "#<#{self.class.name} base_url=#{@config.base_url.inspect}>"
+    end
+
+    # Keep request headers out of JSON too.
+    # @api private
+    def as_json(_options = nil)
+      { 'base_url' => @config.base_url }
     end
 
     # `follow_location = opts[:follow_location] || true` in the generated client

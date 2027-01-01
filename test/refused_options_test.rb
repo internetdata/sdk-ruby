@@ -275,6 +275,26 @@ class InspectTest < Minitest::Test
     assert_includes client.inspect, 'base_url'
   end
 
+  def test_inspecting_a_client_or_middleware_omits_the_visitors_it_remembers
+    ip = '45.83.91.1'
+    agent = 'Googlebot/2.1'
+    client = InternetData::Client.new(api_key: API_KEY)
+    core = InternetData::Middleware::Core.new(->(_) { ip }, ->(_) { agent }, client: client, allow_bots: true)
+    verdict = { 'agent' => 'Googlebot', 'kind' => 'bot', 'verdict' => 'verified' }
+    calls = stub_lookups(ip => { body: answer(ip, 'user_agent' => verdict) })
+
+    2.times { assert_equal ip, core.evaluate(Object.new).result.ip }
+    assert_equal 1, calls.size
+    [client, core].each do |object|
+      [object.inspect, object.pretty_inspect].each do |text|
+        refute_includes text, ip
+        refute_includes text, agent
+      end
+    end
+  ensure
+    Typhoeus::Expectation.clear
+  end
+
   def test_an_oauth_answer_prints_no_token_key_or_device_code_and_still_carries_them
     secrets = { access_token: 's3cret_access', refresh_token: 's3cret_refresh', apikey: 's3cret_key' }
     tokens = InternetData::TokenResponse.new(secrets.merge(token_type: 'Bearer', expires_in: 3600, apikey_id: 'mk_1'))
