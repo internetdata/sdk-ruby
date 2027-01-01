@@ -216,7 +216,8 @@ module InternetData
         return got.any? { |element| matches_value?(want, element) } if got.is_a?(Array)
 
         case want
-        when Array then want.any? { |entry| matches_value?(entry, got) }
+        when Array
+          want.any? { |entry| constraint_count(entry).positive? && matches_value?(entry, got) }
         when Hash
           bound?(want) ? matches_bound?(want, got) : matches_object?(want, got)
         when String
