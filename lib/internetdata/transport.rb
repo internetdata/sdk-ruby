@@ -163,6 +163,15 @@ module InternetData
         "#<#{self.class.name} base_url=#{base_url.inspect}>"
       end
 
+      # Active Support walks a client's instance variables for JSON, bypassing
+      # inspect. Keep credentials out even when a caller selects them with :only.
+      # @api private
+      def as_json(options = nil)
+        return { 'base_url' => base_url } unless defined?(super)
+
+        super.except('access_token', 'login', 'api_key', 'password')
+      end
+
       def initialize(api_key: nil, base_url: DEFAULT_BASE_URL, timeout: DEFAULT_TIMEOUT)
         super()
         uri = Transport.checked_base_url(base_url.nil? ? DEFAULT_BASE_URL : base_url)
